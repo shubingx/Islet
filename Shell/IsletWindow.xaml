@@ -103,12 +103,17 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Width="26" Height="26" CornerRadius="13" VerticalAlignment="Center"
-                                Background="{Binding PeekBadgeBrush}">
-                            <TextBlock Text="{Binding PeekBadge}" FontWeight="Bold" FontSize="13"
-                                       Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Grid Width="26" Height="26" VerticalAlignment="Center">
+                            <Border CornerRadius="13" Background="{Binding PeekBadgeBrush}"
+                                    Visibility="{Binding HasNoPeekIcon, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding PeekBadge}" FontWeight="Bold" FontSize="13"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Image Source="{Binding PeekIcon}" Width="26" Height="26"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="{Binding HasPeekIcon, Converter={StaticResource BoolToVis}}"/>
+                        </Grid>
                         <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="{Binding PeekText}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </Grid>

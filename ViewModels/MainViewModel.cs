@@ -28,6 +28,7 @@ public sealed class MainViewModel : ViewModelBase
     private string _peekBadge = "";
     private string _peekText = "";
     private Brush _peekBadgeBrush = Brushes.Gray;
+    private ImageSource? _peekIcon;
 
     public MainViewModel()
     {
@@ -91,12 +92,28 @@ public sealed class MainViewModel : ViewModelBase
     public string PeekBadge { get => _peekBadge; private set => Set(ref _peekBadge, value); }
     public string PeekText { get => _peekText; private set => Set(ref _peekText, value); }
     public Brush PeekBadgeBrush { get => _peekBadgeBrush; private set => Set(ref _peekBadgeBrush, value); }
+    /// <summary>App icon for the peek (same one the notification list shows), or null for the letter badge.</summary>
+    public ImageSource? PeekIcon
+    {
+        get => _peekIcon;
+        private set
+        {
+            if (Set(ref _peekIcon, value))
+            {
+                OnPropertyChanged(nameof(HasPeekIcon));
+                OnPropertyChanged(nameof(HasNoPeekIcon));
+            }
+        }
+    }
+    public bool HasPeekIcon => _peekIcon is not null;
+    public bool HasNoPeekIcon => _peekIcon is null;
 
-    private void Peek(string badge, Brush brush, string text, bool force = false)
+    private void Peek(string badge, Brush brush, string text, bool force = false, ImageSource? icon = null)
     {
         if (IsDnd && !force) return;
         PeekBadge = badge;
         PeekBadgeBrush = brush;
+        PeekIcon = icon;
         PeekText = text;
         PeekRequested?.Invoke();
     }
@@ -274,7 +291,7 @@ public sealed class MainViewModel : ViewModelBase
         string text = _mergedCount > 1
             ? $"{item.AppName} · {_mergedCount} 則新訊息"
             : item.HasBody ? $"{item.Title}：{item.Body}" : $"{item.AppName} · {item.Title}";
-        Peek(item.Badge, item.BadgeBrush, text);   // suppressed while DND; it's still in the list
+        Peek(item.Badge, item.BadgeBrush, text, icon: item.Icon);   // suppressed while DND; it's still in the list
     }
 
     /// <summary>
