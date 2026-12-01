@@ -69,6 +69,76 @@ dotnet run
 
 第一次使用通知功能時，Windows 會詢問是否允許 Islet 讀取通知，按「允許」即可。所有通知內容都只在你的電腦上處理，不會上傳。
 
+### 🖼️ 示意圖
+
+<!-- 截圖放法：把圖片存到 docs/images/ 底下，檔名對應下面各段的 src（也可自訂，記得同步改 src），再刪掉該段 <p> 區塊上下各一行的註解符號，圖片就會顯示出來。GIF 也可以。 -->
+
+**① 平常：收合成小膠囊**
+
+停在螢幕頂端中間，顯示時間或正在播放的歌。點它會直接穿透到下面的視窗。
+
+
+<p align="center">
+  <img src="docs/images/collapsed.png" width="159" alt="收合狀態">
+</p>
+
+
+**② 有事發生：彈一下**
+
+換歌、收到訊息、計時結束時，膠囊會變寬顯示內容，幾秒後自己縮回去（勿擾模式下不會彈）。
+
+
+<p align="center">
+  <img src="docs/images/peek.png" width="375" alt="彈出通知">
+</p>
+
+
+**③ 滑鼠停上去：展開面板**
+
+把滑鼠移到膠囊上就會展開，可以用滾輪或下方圓點切換分頁，右上角齒輪開啟設定。
+
+
+<p align="center">
+  <img src="docs/images/expanded.png" width="525" alt="展開面板">
+</p>
+
+
+**④ 音樂頁**
+
+顯示歌名、歌手、封面和播放進度，可以播放、暫停、切歌，也能拖曳進度條。支援 Spotify 和瀏覽器裡的 YouTube／YouTube Music。
+
+
+<p align="center">
+  <img src="docs/images/music.png" width="525" alt="音樂頁">
+</p>
+
+
+**⑤ 效能頁**
+
+用圓環顯示 CPU、記憶體、GPU、磁碟的使用量，下方是網路速度。
+
+
+<p align="center">
+  <img src="docs/images/performance.png" width="525" alt="效能頁">
+</p>
+
+
+**狀態切換流程**
+
+```mermaid
+stateDiagram-v2
+    state "收合（小膠囊）" as Collapsed
+    state "彈一下（顯示通知／換歌／計時結束）" as Peek
+    state "展開（完整面板）" as Expanded
+
+    [*] --> Collapsed
+    Collapsed --> Peek: 有新事件
+    Peek --> Collapsed: 幾秒後自動縮回
+    Collapsed --> Expanded: 滑鼠停在膠囊上
+    Expanded --> Collapsed: 滑鼠移開
+    Expanded --> Expanded: 滾輪／圓點切換分頁
+```
+
 完整的操作方式和常見問題請看[使用說明](docs/user-guide.md)。
 
 ## 🛠️ 用什麼做的
