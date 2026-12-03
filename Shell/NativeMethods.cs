@@ -12,6 +12,9 @@ internal static class NativeMethods
     // Mouse clicks fall through to whatever window is underneath.
     public const int WS_EX_TRANSPARENT = 0x00000020;
 
+    // Never takes focus from the window the user is working in.
+    public const int WS_EX_NOACTIVATE = 0x08000000;
+
     public const int VK_LBUTTON = 0x01;
     public const int VK_RBUTTON = 0x02;
 

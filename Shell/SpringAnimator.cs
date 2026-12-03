@@ -44,6 +44,19 @@ public sealed class SpringAnimator
         CompositionTarget.Rendering += OnRendering;
     }
 
+    /// <summary>Stops any running animation and jumps straight to <paramref name="values"/> (no events).</summary>
+    public void Reset(params double[] values)
+    {
+        if (_running)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _running = false;
+        }
+        Array.Copy(values, _value, _value.Length);
+        Array.Copy(values, _target, _target.Length);
+        Array.Clear(_velocity);
+    }
+
     private void OnRendering(object? sender, EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
