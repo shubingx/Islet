@@ -31,15 +31,17 @@ public partial class SettingsWindow : Window
         ShowSection("general");
     }
 
-    /// <summary>Jumps to a section: "general", "home", "pages" or "about".</summary>
+    /// <summary>Jumps to a section: "general", "home", "pages", "todo" or "about".</summary>
     public void ShowSection(string tag)
     {
         // Checked fires while the XAML is still loading, before the sections exist.
-        if (SectionGeneral is null || SectionHome is null || SectionPages is null || SectionAbout is null) return;
+        if (SectionGeneral is null || SectionHome is null || SectionPages is null || SectionTodo is null ||
+            SectionAbout is null) return;
 
         SectionGeneral.Visibility = tag == "general" ? Visibility.Visible : Visibility.Collapsed;
         SectionHome.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
         SectionPages.Visibility = tag == "pages" ? Visibility.Visible : Visibility.Collapsed;
+        SectionTodo.Visibility = tag == "todo" ? Visibility.Visible : Visibility.Collapsed;
         SectionAbout.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
     }
 

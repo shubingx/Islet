@@ -247,6 +247,12 @@
                         <TextBlock Text="分頁" VerticalAlignment="Center"/>
                     </StackPanel>
                 </RadioButton>
+                <RadioButton GroupName="Nav" Tag="todo" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                        <TextBlock Text="待辦" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
                 <RadioButton GroupName="Nav" Tag="about" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
@@ -554,6 +560,43 @@
                     </ItemsControl>
 
                     <TextBlock Text="至少要保留一頁。" Style="{StaticResource Caption}" Margin="2,6,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== Todo ===== -->
+            <ScrollViewer x:Name="SectionTodo" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Margin="32,24,32,32">
+                    <TextBlock Text="待辦" Style="{StaticResource SectionTitle}"/>
+
+                    <Border Style="{StaticResource SettingCard}">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton Content="左滑" GroupName="TodoGesture" Style="{StaticResource Segment}"
+                                                 IsChecked="{Binding IsGestureSwipe, Mode=TwoWay}"/>
+                                    <RadioButton Content="丟出島外" GroupName="TodoGesture" Style="{StaticResource Segment}"
+                                                 IsChecked="{Binding IsGestureThrow, Mode=TwoWay}"/>
+                                    <RadioButton Content="兩種都要" GroupName="TodoGesture" Style="{StaticResource Segment}"
+                                                 IsChecked="{Binding IsGestureBoth, Mode=TwoWay}"/>
+                                </StackPanel>
+                                <TextBlock Text="刪除方式" Style="{StaticResource RowTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding GestureHint}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingCard}"
+                            Visibility="{Binding UsesSwipe, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                      IsChecked="{Binding SwipeFullDelete, Mode=TwoWay}"/>
+                            <StackPanel>
+                                <TextBlock Text="左滑到底直接刪除" Style="{StaticResource RowTitle}"/>
+                                <TextBlock Text="關閉時，左滑只會露出刪除按鈕，要再點一下才會刪" Style="{StaticResource Caption}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 

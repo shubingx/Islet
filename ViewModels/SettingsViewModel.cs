@@ -89,6 +89,50 @@ public sealed class SettingsViewModel : ViewModelBase
 
     private static string FormatMs(int ms) => ms == 0 ? "立即" : ms < 1000 ? $"{ms} 毫秒" : $"{ms / 1000.0:0.##} 秒";
 
+    // ---- Todo --------------------------------------------------------------
+
+    public bool IsGestureSwipe { get => Gesture == TodoDeleteGesture.Swipe; set { if (value) Gesture = TodoDeleteGesture.Swipe; } }
+    public bool IsGestureThrow { get => Gesture == TodoDeleteGesture.Throw; set { if (value) Gesture = TodoDeleteGesture.Throw; } }
+    public bool IsGestureBoth { get => Gesture == TodoDeleteGesture.Both; set { if (value) Gesture = TodoDeleteGesture.Both; } }
+
+    private TodoDeleteGesture Gesture
+    {
+        get => S.Todo.DeleteGesture;
+        set
+        {
+            if (value == S.Todo.DeleteGesture) return;
+            S.Todo.DeleteGesture = value;
+            Commit();
+            OnPropertyChanged(nameof(IsGestureSwipe));
+            OnPropertyChanged(nameof(IsGestureThrow));
+            OnPropertyChanged(nameof(IsGestureBoth));
+            OnPropertyChanged(nameof(GestureHint));
+            OnPropertyChanged(nameof(UsesSwipe));
+        }
+    }
+
+    public string GestureHint => S.Todo.DeleteGesture switch
+    {
+        TodoDeleteGesture.Swipe => "在項目上按住往左拖，露出紅色的刪除。",
+        TodoDeleteGesture.Throw => "按住項目把它拖到島的外面放開，就會掉下去消失；在島裡放開會彈回原位。",
+        _ => "往左拖是左滑刪除；往其他方向拖會把項目拿起來，丟到島外就刪除。",
+    };
+
+    /// <summary>The swipe-only options are shown when swiping is on.</summary>
+    public bool UsesSwipe => S.Todo.DeleteGesture != TodoDeleteGesture.Throw;
+
+    public bool SwipeFullDelete
+    {
+        get => S.Todo.SwipeFullDelete;
+        set
+        {
+            if (value == S.Todo.SwipeFullDelete) return;
+            S.Todo.SwipeFullDelete = value;
+            Commit();
+            OnPropertyChanged();
+        }
+    }
+
     // ---- Home background ---------------------------------------------------
 
     public bool IsBgImage { get => Kind == HomeBackgroundKind.Image; set { if (value) Kind = HomeBackgroundKind.Image; } }

@@ -48,6 +48,22 @@ public sealed class HomeSettings
     public int Blur { get; set; }
 }
 
+/// <summary>How a todo can be deleted by dragging it.</summary>
+public enum TodoDeleteGesture
+{
+    Swipe,  // drag left inside the row, iOS-style
+    Throw,  // pick it up and drop it outside the islet
+    Both,   // a leftward drag swipes, any other drag picks it up
+}
+
+public sealed class TodoSettings
+{
+    public TodoDeleteGesture DeleteGesture { get; set; } = TodoDeleteGesture.Both;
+
+    /// <summary>Swiping past half the row deletes at once; when off, a swipe only reveals the delete button.</summary>
+    public bool SwipeFullDelete { get; set; } = true;
+}
+
 public sealed class PageSetting
 {
     public string Id { get; set; } = "";
@@ -58,6 +74,7 @@ public sealed class AppSettings
 {
     public GeneralSettings General { get; set; } = new();
     public HomeSettings Home { get; set; } = new();
+    public TodoSettings Todo { get; set; } = new();
 
     /// <summary>Pages in the order they appear; disabled ones are left out of the islet.</summary>
     public List<PageSetting> Pages { get; set; } = new();
@@ -173,6 +190,8 @@ public static class SettingsService
     {
         s.General ??= new GeneralSettings();
         s.Home ??= new HomeSettings();
+        s.Todo ??= new TodoSettings();
+        if (!Enum.IsDefined(s.Todo.DeleteGesture)) s.Todo.DeleteGesture = TodoDeleteGesture.Both;
         s.Pages ??= new List<PageSetting>();
 
         s.General.HoverDelayMs = Math.Clamp(s.General.HoverDelayMs, 0, 2000);
