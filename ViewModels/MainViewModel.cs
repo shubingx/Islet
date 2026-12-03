@@ -356,6 +356,8 @@ public sealed class MainViewModel : ViewModelBase
         Todos.Add(new TodoItem { Text = text });
     }
 
+    public void RemoveTodo(TodoItem item) => Todos.Remove(item);
+
     // ---- Home page wallpaper -----------------------------------------------
 
     private ImageSource? _homeWallpaper = WallpaperService.Load();

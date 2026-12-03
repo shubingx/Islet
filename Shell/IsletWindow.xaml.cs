@@ -53,6 +53,7 @@ public partial class IsletWindow : Window
     private IntPtr _hwnd;
     private bool _menuOpen;
     private SettingsWindow? _settingsWindow;
+    private readonly TodoDragController _todoDrag;
 
     // Paging
     private FrameworkElement[] _pages = Array.Empty<FrameworkElement>();
@@ -70,6 +71,15 @@ public partial class IsletWindow : Window
         DataContext = _vm;
         Root.LayoutTransform = new ScaleTransform(UiScale, UiScale);
 
+        _todoDrag = new TodoDragController(this, IsletHost, _vm.RemoveTodo);
+        _todoDrag.DragFinished += () =>
+        {
+            // The cursor may have left the islet while dragging; collapse now that it's let go.
+            if (_mouseOver || _pinned) return;
+            _collapseTimer.Stop();
+            _collapseTimer.Start();
+        };
+
         var idle = SizeOf(IsletState.Idle);
         _spring = new SpringAnimator(new[] { idle.W, idle.H, idle.R }, stiffness: GrowStiffness, damping: GrowDamping);
         _spring.Updated += v => ApplyIsletSize(v[0], v[1], v[2]);
@@ -83,7 +93,7 @@ public partial class IsletWindow : Window
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (!_pinned && !_mouseOver && !_menuOpen) SetState(IsletState.Idle);
+            if (!_pinned && !_mouseOver && !_menuOpen && !_todoDrag.IsDragging) SetState(IsletState.Idle);
         };
         _peekTimer.Tick += (_, _) =>
         {
@@ -163,6 +173,8 @@ public partial class IsletWindow : Window
             _pageIndex = -1;   // jump straight to the first page, no slide
             ShowPage(0);
         }
+
+        if (next != IsletState.Expanded) _todoDrag.Reset();
 
         UpdateLayers(next);
         UpdatePerfSampling();
@@ -540,6 +552,7 @@ public partial class IsletWindow : Window
     private void Islet_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (_state != IsletState.Expanded) return;
+        if (_todoDrag.IsDragging) { e.Handled = true; return; }
 
         // Let a list scroll first; flip the page only once it is already at its edge.
         var sv = FindAncestor<ScrollViewer>(e.OriginalSource as DependencyObject);
@@ -623,6 +636,33 @@ public partial class IsletWindow : Window
         if (e.Key != Key.Enter) return;
         _vm.AddTodo(TodoInput.Text);
         TodoInput.Clear();
+        e.Handled = true;
+    }
+
+    private void TodoRow_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Grid row) _todoDrag.MouseDown(row, e);
+    }
+
+    private void TodoRow_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is Grid row) _todoDrag.MouseMove(row, e);
+    }
+
+    private void TodoRow_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Grid row) _todoDrag.MouseUp(row, e);
+    }
+
+    private void TodoRow_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        // LostMouseCapture bubbles: when a drag starts, the checkbox losing its capture arrives here too.
+        if (sender is Grid row && ReferenceEquals(e.OriginalSource, row)) _todoDrag.LostCapture(row);
+    }
+
+    private void TodoDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button) _todoDrag.DeleteButtonClicked(button);
         e.Handled = true;
     }
 

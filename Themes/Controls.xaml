@@ -164,6 +164,22 @@
         </Setter>
     </Style>
 
+    <!-- Delete button behind a swiped todo row: no chrome, the red comes from the row. -->
+    <Style x:Key="SwipeDeleteButton" TargetType="Button">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Round checkbox for todos (implicit style) -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>

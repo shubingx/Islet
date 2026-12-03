@@ -379,24 +379,41 @@
                                 <ItemsControl ItemsSource="{Binding Todos}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <DockPanel Margin="2,4">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Due}"
-                                                           Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                                                <CheckBox IsChecked="{Binding IsDone, Mode=TwoWay}">
-                                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                                                        <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                                                        <Setter Property="Opacity" Value="0.45"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </CheckBox>
-                                            </DockPanel>
+                                            <!-- Drag to delete (see TodoDragController): child 0 is the red area a
+                                                 left swipe reveals, child 1 the row itself. -->
+                                            <Grid Tag="todo-row" Margin="0,2" ClipToBounds="True"
+                                                  PreviewMouseLeftButtonDown="TodoRow_MouseDown"
+                                                  PreviewMouseMove="TodoRow_MouseMove"
+                                                  PreviewMouseLeftButtonUp="TodoRow_MouseUp"
+                                                  LostMouseCapture="TodoRow_LostMouseCapture">
+                                                <Border CornerRadius="8" Background="#FFFF453A" Opacity="0">
+                                                    <Button Width="0" HorizontalAlignment="Right" ToolTip="刪除"
+                                                            Style="{StaticResource SwipeDeleteButton}" Click="TodoDelete_Click">
+                                                        <TextBlock Text="&#xE74D;" FontSize="14"
+                                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                                                    </Button>
+                                                </Border>
+                                                <Border CornerRadius="8" Padding="2,4" Background="{DynamicResource Islet.Background}">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Due}"
+                                                                   Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                                                        <CheckBox IsChecked="{Binding IsDone, Mode=TwoWay}">
+                                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                                <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                                                                <Setter Property="Opacity" Value="0.45"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </CheckBox>
+                                                    </DockPanel>
+                                                </Border>
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
