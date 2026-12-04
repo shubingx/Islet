@@ -60,6 +60,12 @@ public sealed class UsageRing : FrameworkElement
     public double WarnAt { get; set; } = 0.60;
     public double CriticalAt { get; set; } = 0.85;
 
+    /// <summary>
+    /// Flip the colour tiers for a ring that runs down (e.g. time left): warn at or below
+    /// <see cref="WarnAt"/>, critical at or below <see cref="CriticalAt"/>.
+    /// </summary>
+    public bool LowIsBad { get; set; }
+
     private static DependencyProperty RegisterColor(string name, Color fallback) =>
         DependencyProperty.Register(name, typeof(Color), typeof(UsageRing),
             new PropertyMetadata(fallback, (d, _) => ((UsageRing)d).UpdateColor(animate: false, force: true)));
@@ -83,7 +89,9 @@ public sealed class UsageRing : FrameworkElement
     private void UpdateColor(bool animate, bool force)
     {
         double v = Value;
-        int tier = v >= CriticalAt ? 2 : v >= WarnAt ? 1 : 0;
+        int tier = LowIsBad
+            ? (v <= CriticalAt ? 2 : v <= WarnAt ? 1 : 0)
+            : (v >= CriticalAt ? 2 : v >= WarnAt ? 1 : 0);
         if (tier == _tier && !force) return;
         _tier = tier;
 

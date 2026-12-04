@@ -209,6 +209,7 @@ public sealed class MainViewModel : ViewModelBase
         })
             OnPropertyChanged(name);
         RaiseProgress();
+        UpdateTodoRing();   // now, not on the next clock tick: the ring and the music bars share a spot
         if (HomeCfg.Background == HomeBackgroundKind.MusicCover) RaiseHomeBackdrop();
 
         bool newSong = track is not null && track.IsPlaying &&
@@ -421,6 +422,47 @@ public sealed class MainViewModel : ViewModelBase
         if (!hold && _todoSortPending) SortTodos();
     }
 
+    // ---- Collapsed islet: countdown ring for the next todo ------------------
+
+    /// <summary>The ring appears this long before a todo is due and runs down to empty.</summary>
+    private static readonly TimeSpan RingWindow = TimeSpan.FromHours(1);
+
+    private bool _showTodoRing;
+    private double _todoRingValue;
+
+    /// <summary>
+    /// True when no music is playing (paused or closed both count) and an open todo with a time is
+    /// due within the hour; overdue todos don't count.
+    /// </summary>
+    public bool ShowTodoRing
+    {
+        get => _showTodoRing;
+        private set => Set(ref _showTodoRing, value);
+    }
+
+    /// <summary>Time left for the soonest such todo, 1 (an hour) down to 0.</summary>
+    public double TodoRingValue
+    {
+        get => _todoRingValue;
+        private set => Set(ref _todoRingValue, value);
+    }
+
+    /// <summary>Runs every second with the clock.</summary>
+    private void UpdateTodoRing()
+    {
+        TimeSpan? soonest = null;
+        foreach (var t in Todos)
+        {
+            if (t.IsDone || !t.DueHasTime || t.Due is not { } due) continue;
+            var left = due.LocalDateTime - _now;
+            if (left <= TimeSpan.Zero || left > RingWindow) continue;
+            if (soonest is null || left < soonest) soonest = left;
+        }
+
+        if (soonest is { } l) TodoRingValue = Math.Round(l / RingWindow, 3);
+        ShowTodoRing = !IsPlaying && soonest is not null;
+    }
+
     /// <summary>Raised before and after rows move, so the view can slide them to their new places.</summary>
     public event Action? TodosReordering;
     public event Action? TodosReordered;
@@ -614,6 +656,7 @@ public sealed class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ClockText));
 
         if (IsPlaying) RaiseProgress();
+        UpdateTodoRing();
 
         // After the user flips the switch in Settings, pick it up without a restart.
         if (_notif.Access == NotificationAccess.Denied && _now.Second % 5 == 0) _ = _notif.StartAsync();

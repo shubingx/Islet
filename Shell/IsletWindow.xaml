@@ -78,6 +78,14 @@
                                    Visibility="{Binding Timer.IdleActive, Converter={StaticResource BoolToVis}}"/>
                     </Grid>
 
+                    <!-- Next todo due within the hour (only without music): runs down from full,
+                         accent → orange from 30 min → red from 10 min. -->
+                    <c:UsageRing Grid.Column="2" Width="13" Height="13" Thickness="2" VerticalAlignment="Center"
+                                 HorizontalAlignment="Center" ToolTip="待辦即將到期"
+                                 Value="{Binding TodoRingValue}" LowIsBad="True" WarnAt="0.5" CriticalAt="0.1667"
+                                 NormalColor="{Binding Color, Source={StaticResource Accent.Default}}"
+                                 Visibility="{Binding ShowTodoRing, Converter={StaticResource BoolToVis}}"/>
+
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}">
                         <Rectangle x:Name="EqA" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="0,0,2,0"
