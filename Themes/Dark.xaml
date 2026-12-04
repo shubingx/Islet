@@ -11,6 +11,9 @@
     <SolidColorBrush x:Key="Accent.Default"    Color="#FF4C9AFF"/>
     <SolidColorBrush x:Key="Warn.Dnd"          Color="#FFFFB020"/>
     <SolidColorBrush x:Key="Accent.Timer"      Color="#FFFF9F0A"/>
+    <!-- Islet's neon teal (same as the app icon) -->
+    <Color x:Key="Accent.BrandColor">#FF5EE6C8</Color>
+    <SolidColorBrush x:Key="Accent.Brand"      Color="#FF5EE6C8"/>
 
     <!-- Performance rings: white below 60 %, orange from 60 %, red from 85 %. -->
     <Color x:Key="Perf.Warn">#FFFF9F0A</Color>

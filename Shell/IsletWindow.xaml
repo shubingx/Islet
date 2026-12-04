@@ -288,7 +288,7 @@
                                            VerticalAlignment="Center"/>
                             </DockPanel>
 
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden"
+                            <ScrollViewer Grid.Row="1" Style="{StaticResource IsletScrollViewer}"
                                           Visibility="{Binding HasNotifications, Converter={StaticResource BoolToVis}}">
                                 <ItemsControl ItemsSource="{Binding Notifications}">
                                     <ItemsControl.ItemTemplate>
@@ -375,7 +375,7 @@
                                 </Grid>
                             </Border>
 
-                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden">
+                            <ScrollViewer Grid.Row="2" Style="{StaticResource IsletScrollViewer}">
                                 <ItemsControl ItemsSource="{Binding Todos}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
