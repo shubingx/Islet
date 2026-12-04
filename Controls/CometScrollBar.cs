@@ -217,6 +217,9 @@ public sealed class CometScrollBar : ScrollBar
 
         bool dragging = thumb.IsDragging;
         double target = thumb.TranslatePoint(new Point(0, thumb.ActualHeight / 2), _canvas).Y;
+        // Keep the whole dot (even enlarged) inside the track, whatever the thumb's layout does.
+        double inset = _dot.Height / 2 * DragScale + 1;
+        if (_canvas.ActualHeight > inset * 2) target = Math.Clamp(target, inset, _canvas.ActualHeight - inset);
 
         // While the bar is invisible there is nothing to animate: just put everything in place.
         if (!_placed || (!_shown && Opacity <= 0.01))

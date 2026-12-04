@@ -223,7 +223,9 @@
 
     <!-- ===== Slim scrollbar for the islet's lists (notifications, todos) ===== -->
 
-    <!-- The thumb is only an invisible grab area (the full thumb height). The visible dot is drawn by
+    <!-- The thumb is only an invisible, fixed-size grab area around the dot (the bar has no ViewportSize,
+         so the Track keeps the thumb at its own height, like a slider: the dot runs the full track and
+         never pokes past its ends). The visible dot is drawn by
          CometScrollBar in PART_TailCanvas, so it can glide smoothly instead of jumping one wheel notch at a time. -->
     <Style x:Key="IsletScrollThumb" TargetType="Thumb">
         <Setter Property="Focusable" Value="False"/>
@@ -263,9 +265,12 @@
                                 </Ellipse.RenderTransform>
                             </Ellipse>
                         </Canvas>
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <!-- ViewportSize NaN = slider mode: the thumb keeps its own 16px height instead of
+                             being sized from the list length (which shrank it to a few px on long lists and
+                             let the dot hang past the bottom). -->
+                        <Track x:Name="PART_Track" IsDirectionReversed="True" ViewportSize="NaN">
                             <Track.Thumb>
-                                <Thumb Style="{StaticResource IsletScrollThumb}" MinHeight="20"/>
+                                <Thumb Style="{StaticResource IsletScrollThumb}" Height="16"/>
                             </Track.Thumb>
                         </Track>
                     </Grid>
@@ -294,8 +299,8 @@
                         <c:CometScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
                                    Style="{StaticResource IsletScrollBar}"
                                    Minimum="0"
+                                   ViewportSize="NaN"
                                    Maximum="{TemplateBinding ScrollableHeight}"
-                                   ViewportSize="{TemplateBinding ViewportHeight}"
                                    Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
                                    Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
                     </Grid>
