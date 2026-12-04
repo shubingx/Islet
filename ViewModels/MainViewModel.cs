@@ -354,11 +354,34 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Always kept in <see cref="TodoOrder"/>; the list on screen shows it as is.</summary>
     public ObservableCollection<TodoItem> Todos { get; } = new();
 
+    private DateTimeOffset? _newTodoDue;
+    private bool _newTodoDueHasTime;
+
+    /// <summary>Time picked in the input row's clock pill for the next todo; cleared once it's added.</summary>
+    public DateTimeOffset? NewTodoDue
+    {
+        get => _newTodoDue;
+        set => Set(ref _newTodoDue, value);
+    }
+
+    public bool NewTodoDueHasTime
+    {
+        get => _newTodoDueHasTime;
+        set => Set(ref _newTodoDueHasTime, value);
+    }
+
     public void AddTodo(string text)
     {
         text = text.Trim();
         if (text.Length == 0) return;
-        Todos.Add(new TodoItem { Text = text });
+        Todos.Add(new TodoItem
+        {
+            Text = text,
+            Due = NewTodoDue,
+            DueHasTime = NewTodoDue is not null && NewTodoDueHasTime,
+        });
+        NewTodoDue = null;
+        NewTodoDueHasTime = false;
         SortTodos();
     }
 
@@ -385,15 +408,43 @@ public sealed class MainViewModel : ViewModelBase
             SortTodos();
     }
 
+    private bool _todoOrderHeld;
+    private bool _todoSortPending;
+
+    /// <summary>
+    /// While a todo's time is being scrolled, re-sorting would pull the row from under the cursor;
+    /// hold the order, and sort once the cursor leaves the clock pill.
+    /// </summary>
+    public void HoldTodoOrder(bool hold)
+    {
+        _todoOrderHeld = hold;
+        if (!hold && _todoSortPending) SortTodos();
+    }
+
+    /// <summary>Raised before and after rows move, so the view can slide them to their new places.</summary>
+    public event Action? TodosReordering;
+    public event Action? TodosReordered;
+
     /// <summary>Moves todos into <see cref="TodoOrder"/> (Move, not Clear + Add, so rows keep their state).</summary>
     private void SortTodos()
     {
+        if (_todoOrderHeld)
+        {
+            _todoSortPending = true;
+            return;
+        }
+        _todoSortPending = false;
+
         var sorted = Todos.OrderBy(t => t, TodoOrder.Instance).ToList();
+        if (sorted.SequenceEqual(Todos)) return;
+
+        TodosReordering?.Invoke();
         for (int i = 0; i < sorted.Count; i++)
         {
             int at = Todos.IndexOf(sorted[i]);
             if (at != i) Todos.Move(at, i);
         }
+        TodosReordered?.Invoke();
     }
 
     /// <summary>

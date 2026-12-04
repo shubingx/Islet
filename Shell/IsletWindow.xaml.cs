@@ -75,6 +75,15 @@ public partial class IsletWindow : Window
         Root.LayoutTransform = new ScaleTransform(UiScale, UiScale);
 
         _todoDrag = new TodoDragController(this, IsletHost, _vm.RemoveTodo);
+        _vm.TodosReordering += () => _todoTops = TodoRowTops();
+        _vm.TodosReordered += SlideTodoRows;
+        TodoTimePill.PickerClosed += () =>
+        {
+            // The calendar lies outside the islet; collapse now if the cursor isn't back on it.
+            if (_mouseOver || _pinned) return;
+            _collapseTimer.Stop();
+            _collapseTimer.Start();
+        };
         _todoDrag.DragFinished += () =>
         {
             // The cursor may have left the islet while dragging; collapse now that it's let go.
@@ -96,7 +105,8 @@ public partial class IsletWindow : Window
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (!_pinned && !_mouseOver && !_menuOpen && !_todoDrag.IsDragging) SetState(IsletState.Idle);
+            if (!_pinned && !_mouseOver && !_menuOpen && !_todoDrag.IsDragging && !TodoTimePill.IsPickerOpen)
+                SetState(IsletState.Idle);
         };
         _peekTimer.Tick += (_, _) =>
         {
@@ -556,6 +566,7 @@ public partial class IsletWindow : Window
     {
         if (_state != IsletState.Expanded) return;
         if (_todoDrag.IsDragging) { e.Handled = true; return; }
+        if (FindAncestor<TodoTimePill>(e.OriginalSource as DependencyObject) != null) return;   // the wheel sets a todo's time
 
         long now = Environment.TickCount64;
         if (now - _lastWheelTick > WheelGestureGapMs)
@@ -678,6 +689,52 @@ public partial class IsletWindow : Window
         // Selecting text in the edit box must not start a swipe or a throw.
         if (IsInsideTextBox(e.OriginalSource as DependencyObject)) return;
         if (sender is Grid row) _todoDrag.MouseDown(row, e);
+    }
+
+    /// <summary>Scrolling a row's clock pill: keep the list order until the cursor leaves it.</summary>
+    private void TodoPill_ActiveChanged(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is TodoTimePill { DataContext: TodoItem } pill) _vm.HoldTodoOrder(pill.IsActive);
+    }
+
+    private Dictionary<TodoItem, double>? _todoTops;
+
+    /// <summary>Where each todo row is now, relative to the list.</summary>
+    private Dictionary<TodoItem, double>? TodoRowTops()
+    {
+        if (!TodoList.IsVisible) return null;
+        var tops = new Dictionary<TodoItem, double>();
+        foreach (var item in _vm.Todos)
+            if (TodoList.ItemContainerGenerator.ContainerFromItem(item) is UIElement row)
+                tops[item] = row.TranslatePoint(new Point(0, 0), TodoList).Y;
+        return tops;
+    }
+
+    /// <summary>After a re-sort, slides each row from its old place to its new one.</summary>
+    private void SlideTodoRows()
+    {
+        var before = _todoTops;
+        _todoTops = null;
+        if (before is null || !TodoList.IsVisible) return;
+
+        TodoList.UpdateLayout();
+        var duration = TimeSpan.FromMilliseconds(260);
+        foreach (var (item, oldTop) in before)
+        {
+            if (TodoList.ItemContainerGenerator.ContainerFromItem(item) is not UIElement row) continue;
+            if (row.RenderTransform is not TranslateTransform { IsFrozen: false } shift)
+            {
+                shift = new TranslateTransform();
+                row.RenderTransform = shift;
+            }
+            // Measure without the slide in progress, then start from where the row was seen.
+            shift.BeginAnimation(TranslateTransform.YProperty, null);
+            shift.Y = 0;
+            double dy = oldTop - row.TranslatePoint(new Point(0, 0), TodoList).Y;
+            if (Math.Abs(dy) < 0.5) continue;
+            shift.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(dy, 0, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
     }
 
     /// <summary>Double-clicking a todo's text swaps it for an edit box.</summary>

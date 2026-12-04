@@ -363,8 +363,12 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <Border Style="{StaticResource Card}" CornerRadius="16" Padding="12,0">
+                            <Border Style="{StaticResource Card}" CornerRadius="16" Padding="12,0,4,0">
                                 <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="TodoHint" Text="新增待辦，按 Enter" Style="{StaticResource Caption}"
                                                FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                     <TextBox x:Name="TodoInput" Background="Transparent" BorderThickness="0"
@@ -372,11 +376,16 @@
                                              CaretBrush="{DynamicResource Text.Primary}"
                                              VerticalContentAlignment="Center"
                                              TextChanged="Todo_TextChanged" KeyDown="Todo_KeyDown"/>
+                                    <!-- Optional time for the new todo; Tab from the input reaches it, Enter adds. -->
+                                    <c:TodoTimePill Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                    Due="{Binding NewTodoDue}" DueHasTime="{Binding NewTodoDueHasTime}"
+                                                    KeyDown="Todo_KeyDown"/>
                                 </Grid>
                             </Border>
 
                             <ScrollViewer Grid.Row="2" Style="{StaticResource IsletScrollViewer}">
-                                <ItemsControl ItemsSource="{Binding Todos}">
+                                <ItemsControl x:Name="TodoList" ItemsSource="{Binding Todos}"
+                                              c:TodoTimePill.ActiveChanged="TodoPill_ActiveChanged">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <!-- Drag to delete (see TodoDragController): child 0 is the red area a
@@ -395,8 +404,25 @@
                                                 </Border>
                                                 <Border CornerRadius="8" Padding="2,4" Background="{DynamicResource Islet.Background}">
                                                     <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Due}"
-                                                                   Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                                                        <!-- Shown when the todo has a time, or while the row is hovered. -->
+                                                        <c:TodoTimePill DockPanel.Dock="Right" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                                        Due="{Binding Due}" DueHasTime="{Binding DueHasTime}">
+                                                            <c:TodoTimePill.Style>
+                                                                <Style TargetType="c:TodoTimePill" BasedOn="{StaticResource {x:Type c:TodoTimePill}}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Due}" Value="{x:Null}">
+                                                                            <Setter Property="Opacity" Value="0"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                                            <Setter Property="Opacity" Value="1"/>
+                                                                        </DataTrigger>
+                                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                            <Setter Property="Opacity" Value="1"/>
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </c:TodoTimePill.Style>
+                                                        </c:TodoTimePill>
                                                         <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center"
                                                                   IsChecked="{Binding IsDone, Mode=TwoWay}"/>
                                                         <!-- The text sits outside the checkbox so a double-click edits it
