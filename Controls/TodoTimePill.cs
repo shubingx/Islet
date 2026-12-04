@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Islet.Models;
+using Islet.Services;
 using Calendar = System.Windows.Controls.Calendar;
 
 namespace Islet.Controls;
@@ -37,6 +38,15 @@ public sealed class TodoTimePill : Control
 
     public TodoTimePill()
     {
+        // Relative text ("35 分後", "逾期") moves on with the clock; only listen while on screen.
+        Loaded += (_, _) =>
+        {
+            MinuteClock.Ticked -= Refresh;
+            MinuteClock.Ticked += Refresh;
+            Refresh();
+        };
+        Unloaded += (_, _) => MinuteClock.Ticked -= Refresh;
+
         MouseEnter += (_, _) => UpdateActive();
         MouseLeave += (_, _) => UpdateActive();
         ContextMenuOpening += (_, e) => e.Handled = true;   // right-click clears; no islet menu here
@@ -66,11 +76,27 @@ public sealed class TodoTimePill : Control
         set => SetValue(DueHasTimeProperty, value);
     }
 
+    public static readonly DependencyProperty IsDoneProperty = DependencyProperty.Register(
+        nameof(IsDone), typeof(bool), typeof(TodoTimePill), new PropertyMetadata(false, OnDueChanged));
+
+    /// <summary>A done todo shows its time plainly: no countdown, never overdue.</summary>
+    public bool IsDone
+    {
+        get => (bool)GetValue(IsDoneProperty);
+        set => SetValue(IsDoneProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey IsOverdueKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsOverdue), typeof(bool), typeof(TodoTimePill), new PropertyMetadata(false));
+    public static readonly DependencyProperty IsOverdueProperty = IsOverdueKey.DependencyProperty;
+
+    public bool IsOverdue => (bool)GetValue(IsOverdueProperty);
+
     private static readonly DependencyPropertyKey DisplayTextKey = DependencyProperty.RegisterReadOnly(
         nameof(DisplayText), typeof(string), typeof(TodoTimePill), new PropertyMetadata(""));
     public static readonly DependencyProperty DisplayTextProperty = DisplayTextKey.DependencyProperty;
 
-    /// <summary>What the pill reads, e.g. "明天 09:30"; empty when no time is set.</summary>
+    /// <summary>What the pill reads, e.g. "35 分後", "明天 09:30", "逾期 30 分"; empty when no time is set.</summary>
     public string DisplayText => (string)GetValue(DisplayTextProperty);
 
     private static readonly DependencyPropertyKey HasDueKey = DependencyProperty.RegisterReadOnly(
@@ -81,11 +107,13 @@ public sealed class TodoTimePill : Control
 
     private static void OnDueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((TodoTimePill)d).Refresh();
 
-    /// <summary>Re-reads the text (also call this when the clock moves on).</summary>
+    /// <summary>Re-reads the text; runs on every <see cref="MinuteClock"/> tick.</summary>
     public void Refresh()
     {
+        var now = DateTime.Now;
         SetValue(HasDueKey, Due is not null);
-        SetValue(DisplayTextKey, Due is { } due ? DueText.Format(due, DueHasTime, DateTime.Now) : "");
+        SetValue(IsOverdueKey, Due is { } d && !IsDone && DueText.IsOverdue(d, DueHasTime, now));
+        SetValue(DisplayTextKey, Due is { } due ? DueText.Describe(due, DueHasTime, now, IsDone) : "");
     }
 
     // ---- Active: hovered or picking --------------------------------------------

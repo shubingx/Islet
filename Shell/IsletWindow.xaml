@@ -406,7 +406,8 @@
                                                     <DockPanel>
                                                         <!-- Shown when the todo has a time, or while the row is hovered. -->
                                                         <c:TodoTimePill DockPanel.Dock="Right" VerticalAlignment="Center" Margin="4,0,0,0"
-                                                                        Due="{Binding Due}" DueHasTime="{Binding DueHasTime}">
+                                                                        Due="{Binding Due}" DueHasTime="{Binding DueHasTime}"
+                                                                        IsDone="{Binding IsDone}">
                                                             <c:TodoTimePill.Style>
                                                                 <Style TargetType="c:TodoTimePill" BasedOn="{StaticResource {x:Type c:TodoTimePill}}">
                                                                     <Style.Triggers>
