@@ -675,7 +675,53 @@ public partial class IsletWindow : Window
 
     private void TodoRow_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        // Selecting text in the edit box must not start a swipe or a throw.
+        if (IsInsideTextBox(e.OriginalSource as DependencyObject)) return;
         if (sender is Grid row) _todoDrag.MouseDown(row, e);
+    }
+
+    /// <summary>Double-clicking a todo's text swaps it for an edit box.</summary>
+    private void TodoText_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || sender is not Grid { DataContext: TodoItem item } host) return;
+        if (host.Children.OfType<TextBox>().FirstOrDefault() is not { } box || box.IsVisible) return;
+
+        box.Text = item.Text;
+        box.Visibility = Visibility.Visible;
+        box.Focus();
+        box.SelectAll();
+        e.Handled = true;
+    }
+
+    private void TodoEdit_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+        if (e.Key == Key.Enter) EndTodoEdit(box, commit: true);
+        else if (e.Key == Key.Escape) EndTodoEdit(box, commit: false);   // and don't collapse the islet
+        else return;
+        e.Handled = true;
+    }
+
+    private void TodoEdit_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox box) EndTodoEdit(box, commit: true);
+    }
+
+    private void EndTodoEdit(TextBox box, bool commit)
+    {
+        if (box.Visibility != Visibility.Visible) return;
+        box.Visibility = Visibility.Collapsed;   // first: hiding it moves focus, which calls back here
+        if (commit && box.DataContext is TodoItem item) _vm.RenameTodo(item, box.Text);
+    }
+
+    private static bool IsInsideTextBox(DependencyObject? d)
+    {
+        while (d is not null)
+        {
+            if (d is TextBox) return true;
+            d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return false;
     }
 
     private void TodoRow_MouseMove(object sender, MouseEventArgs e)

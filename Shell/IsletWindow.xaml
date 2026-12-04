@@ -397,8 +397,13 @@
                                                     <DockPanel>
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Due}"
                                                                    Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                                                        <CheckBox IsChecked="{Binding IsDone, Mode=TwoWay}">
-                                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis">
+                                                        <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center"
+                                                                  IsChecked="{Binding IsDone, Mode=TwoWay}"/>
+                                                        <!-- The text sits outside the checkbox so a double-click edits it
+                                                             (TodoText_MouseLeftButtonDown) instead of ticking it twice. -->
+                                                        <Grid Background="Transparent" MouseLeftButtonDown="TodoText_MouseLeftButtonDown">
+                                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
                                                                         <Style.Triggers>
@@ -410,7 +415,14 @@
                                                                     </Style>
                                                                 </TextBlock.Style>
                                                             </TextBlock>
-                                                        </CheckBox>
+                                                            <TextBox Visibility="Collapsed" Margin="-3,-2" Padding="2,1" BorderThickness="0"
+                                                                     Background="{DynamicResource Surface.Hover}"
+                                                                     Foreground="{DynamicResource Text.Primary}"
+                                                                     CaretBrush="{DynamicResource Text.Primary}"
+                                                                     VerticalContentAlignment="Center"
+                                                                     KeyDown="TodoEdit_KeyDown"
+                                                                     LostKeyboardFocus="TodoEdit_LostKeyboardFocus"/>
+                                                        </Grid>
                                                     </DockPanel>
                                                 </Border>
                                             </Grid>

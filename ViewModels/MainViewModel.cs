@@ -47,7 +47,9 @@ public sealed class MainViewModel : ViewModelBase
 
         Timer.Finished += OnTimerFinished;
 
+        Todos.CollectionChanged += OnTodosChanged;
         TodoStore.Attach(Todos);
+        SortTodos();
         SettingsService.Changed += RaiseHomeBackdrop;
     }
 
@@ -349,6 +351,7 @@ public sealed class MainViewModel : ViewModelBase
 
     // ---- Todos -------------------------------------------------------------
 
+    /// <summary>Always kept in <see cref="TodoOrder"/>; the list on screen shows it as is.</summary>
     public ObservableCollection<TodoItem> Todos { get; } = new();
 
     public void AddTodo(string text)
@@ -356,9 +359,70 @@ public sealed class MainViewModel : ViewModelBase
         text = text.Trim();
         if (text.Length == 0) return;
         Todos.Add(new TodoItem { Text = text });
+        SortTodos();
     }
 
     public void RemoveTodo(TodoItem item) => Todos.Remove(item);
+
+    /// <summary>Changes a todo's text; blank text keeps the old one.</summary>
+    public void RenameTodo(TodoItem item, string text)
+    {
+        text = text.Trim();
+        if (text.Length > 0) item.Text = text;
+    }
+
+    private void OnTodosChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+            foreach (TodoItem item in e.OldItems) item.PropertyChanged -= OnTodoChanged;
+        if (e.NewItems is not null)
+            foreach (TodoItem item in e.NewItems) item.PropertyChanged += OnTodoChanged;
+    }
+
+    private void OnTodoChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TodoItem.IsDone) or nameof(TodoItem.Due) or nameof(TodoItem.DueHasTime))
+            SortTodos();
+    }
+
+    /// <summary>Moves todos into <see cref="TodoOrder"/> (Move, not Clear + Add, so rows keep their state).</summary>
+    private void SortTodos()
+    {
+        var sorted = Todos.OrderBy(t => t, TodoOrder.Instance).ToList();
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            int at = Todos.IndexOf(sorted[i]);
+            if (at != i) Todos.Move(at, i);
+        }
+    }
+
+    /// <summary>
+    /// Open todos with a time, soonest first (overdue ones end up on top); then open todos without
+    /// a time, newest first; then done todos at the bottom, most recently done first.
+    /// </summary>
+    private sealed class TodoOrder : IComparer<TodoItem>
+    {
+        public static readonly TodoOrder Instance = new();
+
+        public int Compare(TodoItem? a, TodoItem? b)
+        {
+            if (ReferenceEquals(a, b)) return 0;
+            if (a is null) return 1;
+            if (b is null) return -1;
+
+            int group = Group(a).CompareTo(Group(b));
+            if (group != 0) return group;
+
+            return Group(a) switch
+            {
+                0 => Nullable.Compare(a.Due, b.Due) is var c && c != 0 ? c : a.CreatedAt.CompareTo(b.CreatedAt),
+                1 => b.CreatedAt.CompareTo(a.CreatedAt),
+                _ => Nullable.Compare(b.CompletedAt, a.CompletedAt),
+            };
+        }
+
+        private static int Group(TodoItem t) => t.IsDone ? 2 : t.Due is not null ? 0 : 1;
+    }
 
     // ---- Home page wallpaper -----------------------------------------------
 
