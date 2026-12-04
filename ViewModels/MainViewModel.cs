@@ -50,6 +50,7 @@ public sealed class MainViewModel : ViewModelBase
         Todos.CollectionChanged += OnTodosChanged;
         TodoStore.Attach(Todos);
         SortTodos();
+        MinuteClock.Ticked += CheckTodoReminders;
         SettingsService.Changed += RaiseHomeBackdrop;
     }
 
@@ -461,6 +462,52 @@ public sealed class MainViewModel : ViewModelBase
 
         if (soonest is { } l) TodoRingValue = Math.Round(l / RingWindow, 3);
         ShowTodoRing = !IsPlaying && soonest is not null;
+    }
+
+    // ---- Todo reminders ----------------------------------------------------
+
+    private static readonly TimeSpan EarlyReminder = TimeSpan.FromMinutes(10);
+
+    /// <summary>A reminder whose moment passed longer ago than this (asleep, app closed) is skipped.</summary>
+    private static readonly TimeSpan ReminderFreshness = TimeSpan.FromMinutes(2);
+
+    private static readonly Brush ReminderSoonBrush = MakeBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
+    private static readonly Brush ReminderDueBrush = MakeBrush(Color.FromRgb(0xFF, 0x45, 0x3A));
+
+    private DateTime _remindersCheckedAt = DateTime.Now;
+
+    /// <summary>
+    /// Runs at every minute (MinuteClock). Peeks "10 分鐘後到期" and "到期了" for open todos with a time,
+    /// whether or not music plays; not in do-not-disturb (Peek skips it). A reminder fires only when its
+    /// moment falls between this check and the last one, so a restart never repeats one, and one missed
+    /// while the PC slept is dropped rather than shown late.
+    /// </summary>
+    private void CheckTodoReminders()
+    {
+        var now = DateTime.Now;
+        var from = _remindersCheckedAt;
+        _remindersCheckedAt = now;
+        if (now <= from) return;   // the clock was set back
+
+        bool JustPassed(DateTime moment) => moment > from && moment <= now && now - moment < ReminderFreshness;
+
+        var due = new List<TodoItem>();
+        var soon = new List<TodoItem>();
+        foreach (var t in Todos)
+        {
+            if (t.IsDone || !t.DueHasTime || t.Due is not { } d) continue;
+            var at = d.LocalDateTime;
+            if (JustPassed(at)) due.Add(t);
+            else if (JustPassed(at - EarlyReminder)) soon.Add(t);
+        }
+
+        // "Due" matters more; several at once fold into one line.
+        if (due.Count > 0)
+            Peek("!", ReminderDueBrush, due.Count == 1 ? $"{due[0].Text} 到期了" : $"{due[0].Text} 等 {due.Count} 筆待辦到期了");
+        else if (soon.Count > 0)
+            Peek("!", ReminderSoonBrush, soon.Count == 1
+                ? $"{soon[0].Text} · 10 分鐘後到期"
+                : $"{soon[0].Text} 等 {soon.Count} 筆 · 10 分鐘後到期");
     }
 
     /// <summary>Raised before and after rows move, so the view can slide them to their new places.</summary>
