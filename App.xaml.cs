@@ -53,8 +53,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Settings are saved shortly after each change; write anything still pending.
+        // Settings and todos are saved shortly after each change; write anything still pending.
         Islet.Services.SettingsService.Flush();
+        Islet.Services.TodoStore.Flush();
         base.OnExit(e);
     }
 

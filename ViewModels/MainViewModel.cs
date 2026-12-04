@@ -11,7 +11,7 @@ namespace Islet.ViewModels;
 
 /// <summary>
 /// Main view model. Music comes from Windows media controls (MediaService), notifications from
-/// the Windows notification centre (NotificationService); todos are still in-memory.
+/// the Windows notification centre (NotificationService); todos are saved by TodoStore.
 /// </summary>
 public sealed class MainViewModel : ViewModelBase
 {
@@ -46,6 +46,8 @@ public sealed class MainViewModel : ViewModelBase
         _ = _notif.StartAsync();
 
         Timer.Finished += OnTimerFinished;
+
+        TodoStore.Attach(Todos);
         SettingsService.Changed += RaiseHomeBackdrop;
     }
 
