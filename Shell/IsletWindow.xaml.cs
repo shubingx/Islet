@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Islet.Controls;
 using Islet.Models;
 using Islet.Services;
 using Islet.ViewModels;
@@ -64,6 +65,8 @@ public partial class IsletWindow : Window
     private long _lastWheelTick;
     private long _lastFlipTick;
     private const int WheelCooldownMs = 320;  // min gap between two page flips
+    private const int WheelGestureGapMs = 300; // a pause this long ends one wheel/touchpad gesture
+    private bool _gestureScrolledList;         // this gesture has scrolled a list, so it must not flip the page
 
     public IsletWindow()
     {
@@ -554,21 +557,52 @@ public partial class IsletWindow : Window
         if (_state != IsletState.Expanded) return;
         if (_todoDrag.IsDragging) { e.Handled = true; return; }
 
-        // Let a list scroll first; flip the page only once it is already at its edge.
+        long now = Environment.TickCount64;
+        if (now - _lastWheelTick > WheelGestureGapMs)
+        {
+            // New gesture: forget what the previous one did.
+            _wheelAccum = 0;
+            _gestureScrolledList = false;
+        }
+        _lastWheelTick = now;
+
+        // Let a list scroll first. Once a gesture has scrolled a list, hitting the list's edge
+        // stops it there: the rest of that gesture (touchpad inertia, a fast wheel spin) only
+        // stretches the list and springs it back, and a fresh gesture after a short pause flips the page.
         var sv = FindAncestor<ScrollViewer>(e.OriginalSource as DependencyObject);
         if (sv != null && sv.ScrollableHeight > 0)
         {
-            bool canScroll = e.Delta < 0
-                ? sv.VerticalOffset < sv.ScrollableHeight - 0.5
-                : sv.VerticalOffset > 0.5;
-            if (canScroll) { _wheelAccum = 0; return; }
+            var smooth = SmoothScroller.For(sv);
+            if (smooth != null)
+            {
+                // Our lists: we do the scrolling (wheel glides, touchpad direct, bounce at the edges).
+                e.Handled = true;
+                if (smooth.CanScroll(e.Delta))
+                {
+                    _gestureScrolledList = true;
+                    _wheelAccum = 0;
+                    smooth.Scroll(e.Delta);
+                    return;
+                }
+                if (_gestureScrolledList) { smooth.Overscroll(e.Delta); return; }
+            }
+            else
+            {
+                // Any other scrollable area: leave the scrolling to WPF.
+                bool canScroll = e.Delta < 0
+                    ? sv.VerticalOffset < sv.ScrollableHeight - 0.5
+                    : sv.VerticalOffset > 0.5;
+                if (canScroll)
+                {
+                    _gestureScrolledList = true;
+                    _wheelAccum = 0;
+                    return;
+                }
+            }
         }
 
         e.Handled = true;
-
-        long now = Environment.TickCount64;
-        if (now - _lastWheelTick > 250) _wheelAccum = 0;   // new gesture
-        _lastWheelTick = now;
+        if (_gestureScrolledList) return;
 
         // Touchpads send many small deltas; add them up to one notch (120) before flipping.
         _wheelAccum += e.Delta;
