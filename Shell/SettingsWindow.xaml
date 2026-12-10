@@ -607,11 +607,105 @@
 
                     <Border Style="{StaticResource SettingCard}">
                         <StackPanel>
-                            <TextBlock Text="Islet" FontSize="18" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="VersionText" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
-                            <TextBlock Text="Windows 上的靈動島 · MIT 授權 · © shubingx" Style="{StaticResource Caption}"
-                                       Margin="0,2,0,0"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="檢查更新" Style="{StaticResource ActionButton}"
+                                        VerticalAlignment="Center" Click="CheckUpdate_Click"
+                                        IsEnabled="{Binding Update.CanCheck}"/>
+                                <StackPanel>
+                                    <TextBlock Text="Islet" FontSize="18" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Update.CurrentVersionText}" Style="{StaticResource Caption}"
+                                               Margin="0,2,0,0"/>
+                                    <TextBlock Text="Windows 上的靈動島 · MIT 授權 · © shubingx" Style="{StaticResource Caption}"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- Checking… / up to date / skipped / just updated -->
+                            <TextBlock Text="{Binding Update.StatusText}" Style="{StaticResource Caption}" Margin="0,10,0,0"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding Update.HasStatus, Converter={StaticResource BoolToVis}}"/>
+
+                            <!-- A failed manual check (download/install errors show in the card below) -->
+                            <DockPanel Margin="0,10,0,0">
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Update.HasError}" Value="True"/>
+                                                    <Condition Binding="{Binding Update.ShowUpdateCard}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <Button DockPanel.Dock="Right" Content="開啟下載頁" Style="{StaticResource ActionButton}"
+                                        VerticalAlignment="Center" Click="OpenRelease_Click"/>
+                                <TextBlock Text="{Binding Update.ErrorText}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Todo.Overdue}" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </StackPanel>
+                    </Border>
+
+                    <!-- ===== New version on offer ===== -->
+                    <Border Style="{StaticResource SettingCard}"
+                            Visibility="{Binding Update.ShowUpdateCard, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Update.SizeText}" Style="{StaticResource Caption}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Update.AvailableTitle}" Style="{StaticResource RowTitle}"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource Accent.Brand}"/>
+                            </DockPanel>
+                            <TextBlock Text="你先前略過了這個版本" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                       Visibility="{Binding Update.IsSkipped, Converter={StaticResource BoolToVis}}"/>
+
+                            <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                                          Visibility="{Binding Update.HasNotes, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding Update.NotesText}" Style="{StaticResource Caption}" FontSize="12"
+                                           TextWrapping="Wrap" LineHeight="18"/>
+                            </ScrollViewer>
+
+                            <ProgressBar Style="{StaticResource MusicProgress}" Height="4" Margin="0,12,0,0"
+                                         Minimum="0" Maximum="1" Value="{Binding Update.Progress, Mode=OneWay}"
+                                         Foreground="{DynamicResource Accent.Brand}"
+                                         Visibility="{Binding Update.IsDownloading, Converter={StaticResource BoolToVis}}"/>
+
+                            <TextBlock Text="下載完成並已驗證，重新啟動後就會是新版本。" Style="{StaticResource Caption}"
+                                       Margin="0,10,0,0"
+                                       Visibility="{Binding Update.IsReady, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="目前是開發版本，無法在程式內更新，請到 GitHub 下載。" Style="{StaticResource Caption}"
+                                       Margin="0,10,0,0"
+                                       Visibility="{Binding Update.IsDevBuild, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="{Binding Update.ErrorText}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Todo.Overdue}" Margin="0,10,0,0"
+                                       Visibility="{Binding Update.HasError, Converter={StaticResource BoolToVis}}"/>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Content="在 GitHub 查看" Style="{StaticResource ActionButton}" Click="OpenRelease_Click"/>
+                                <Button Content="略過這個版本" Style="{StaticResource ActionButton}" Click="SkipUpdate_Click"
+                                        Visibility="{Binding Update.CanSkip, Converter={StaticResource BoolToVis}}"/>
+                                <Button Content="下載" Style="{StaticResource ActionButton}" Click="DownloadUpdate_Click"
+                                        Visibility="{Binding Update.ShowDownload, Converter={StaticResource BoolToVis}}"/>
+                                <Button Content="取消" Style="{StaticResource ActionButton}" Click="CancelDownload_Click"
+                                        Visibility="{Binding Update.IsDownloading, Converter={StaticResource BoolToVis}}"/>
+                                <Button Content="重新啟動並更新" Style="{StaticResource ActionButton}" Click="InstallUpdate_Click"
+                                        Visibility="{Binding Update.IsReady, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingCard}">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                      IsChecked="{Binding Update.AutoCheck, Mode=TwoWay}"/>
+                            <StackPanel>
+                                <TextBlock Text="自動檢查更新" Style="{StaticResource RowTitle}"/>
+                                <TextBlock Text="啟動時與每天檢查一次；只會提醒，不會自己下載或安裝" Style="{StaticResource Caption}"/>
+                            </StackPanel>
+                        </DockPanel>
                     </Border>
 
                     <Border Style="{StaticResource SettingCard}">

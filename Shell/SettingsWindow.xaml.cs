@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,8 +23,6 @@ public partial class SettingsWindow : Window
         _vm = new SettingsViewModel(main);
         DataContext = _vm;
 
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = version is null ? "" : $"版本 {version.Major}.{version.Minor}.{version.Build}";
         DataFolderText.Text = Path.GetDirectoryName(SettingsService.FilePath);
 
         ShowSection("general");
@@ -115,6 +112,18 @@ public partial class SettingsWindow : Window
             App.Log($"無法開啟資料夾：{ex.Message}");
         }
     }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await _vm.Update.CheckAsync(manual: true);
+
+    private async void DownloadUpdate_Click(object sender, RoutedEventArgs e) => await _vm.Update.DownloadAsync();
+
+    private void CancelDownload_Click(object sender, RoutedEventArgs e) => _vm.Update.CancelDownload();
+
+    private void InstallUpdate_Click(object sender, RoutedEventArgs e) => _vm.Update.Install();
+
+    private void SkipUpdate_Click(object sender, RoutedEventArgs e) => _vm.Update.Skip();
+
+    private void OpenRelease_Click(object sender, RoutedEventArgs e) => _vm.Update.OpenReleasePage();
 
     private void OpenLog_Click(object sender, RoutedEventArgs e)
     {

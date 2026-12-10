@@ -25,6 +25,9 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>The islet's own view model, for the live home-page preview and the picture buttons.</summary>
     public MainViewModel Main { get; }
 
+    /// <summary>Update state for the 關於 page, shared with the islet.</summary>
+    public UpdateViewModel Update => UpdateViewModel.Instance;
+
     private static void Commit() => SettingsService.Update();
 
     // ---- General -----------------------------------------------------------

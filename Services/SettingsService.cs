@@ -64,6 +64,15 @@ public sealed class TodoSettings
     public bool SwipeFullDelete { get; set; } = true;
 }
 
+public sealed class UpdateSettings
+{
+    /// <summary>Look for a newer version shortly after start-up and once a day. Only tells; never downloads.</summary>
+    public bool AutoCheck { get; set; } = true;
+
+    /// <summary>A version the user skipped ("0.4.0"); the automatic check won't offer it again.</summary>
+    public string SkippedVersion { get; set; } = "";
+}
+
 public sealed class PageSetting
 {
     public string Id { get; set; } = "";
@@ -75,6 +84,7 @@ public sealed class AppSettings
     public GeneralSettings General { get; set; } = new();
     public HomeSettings Home { get; set; } = new();
     public TodoSettings Todo { get; set; } = new();
+    public UpdateSettings Update { get; set; } = new();
 
     /// <summary>Pages in the order they appear; disabled ones are left out of the islet.</summary>
     public List<PageSetting> Pages { get; set; } = new();
@@ -191,6 +201,7 @@ public static class SettingsService
         s.General ??= new GeneralSettings();
         s.Home ??= new HomeSettings();
         s.Todo ??= new TodoSettings();
+        s.Update ??= new UpdateSettings();
         if (!Enum.IsDefined(s.Todo.DeleteGesture)) s.Todo.DeleteGesture = TodoDeleteGesture.Both;
         s.Pages ??= new List<PageSetting>();
 

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Islet.Services;
 using Islet.Shell;
+using Islet.ViewModels;
 
 namespace Islet;
 
@@ -81,6 +82,7 @@ public partial class App : Application
         MainWindow = islet;
         islet.Show();
         SingleInstance.ListenForLaunches(() => Dispatcher.BeginInvoke(new Action(islet.Nudge)));
+        UpdateViewModel.Instance.Start();
     }
 
     protected override void OnExit(ExitEventArgs e)
