@@ -45,6 +45,7 @@ public partial class IsletWindow : Window
     private readonly DispatcherTimer _hoverPoll = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly DispatcherTimer _nudgeTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     private IsletState _state = IsletState.Idle;
     private bool _pinned;
@@ -113,6 +114,8 @@ public partial class IsletWindow : Window
             _peekTimer.Stop();
             if (_state == IsletState.Peek && !_mouseOver) SetState(IsletState.Idle);
         };
+
+        _nudgeTimer.Tick += (_, _) => EndNudge();
 
         _vm.PeekRequested += OnPeekRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
@@ -302,6 +305,35 @@ public partial class IsletWindow : Window
         SetState(IsletState.Peek);
         _peekTimer.Stop();
         _peekTimer.Start();
+    }
+
+    // ---- Nudge -------------------------------------------------------------
+
+    // Launching Islet while it's already running gives the islet a quick springy bounce: "I'm here".
+    private const double NudgeGrowW = 16, NudgeGrowH = 6, NudgeGrowR = 3;
+    private const double NudgeSettleDamping = 18;   // looser than usual, so it wobbles back into place
+    private IsletState _nudgeState;
+
+    /// <summary>Bounces the islet once, in whatever state it's in. Called when Islet is launched again.</summary>
+    public void Nudge()
+    {
+        _nudgeState = _state;
+        var (w, h, r) = SizeOf(_state);
+        _spring.Stiffness = GrowStiffness;
+        _spring.Damping = GrowDamping;
+        _spring.SetTarget(w + NudgeGrowW, h + NudgeGrowH, r + NudgeGrowR);
+        _nudgeTimer.Stop();
+        _nudgeTimer.Start();
+    }
+
+    private void EndNudge()
+    {
+        _nudgeTimer.Stop();
+        if (_state != _nudgeState) return;   // the islet changed state meanwhile; SetState owns the spring now
+
+        var (w, h, r) = SizeOf(_state);
+        _spring.Damping = NudgeSettleDamping;
+        _spring.SetTarget(w, h, r);
     }
 
     // ---- Equalizer bars ----------------------------------------------------

@@ -2,6 +2,8 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using Islet.Services;
+using Islet.Shell;
 
 namespace Islet;
 
@@ -12,6 +14,17 @@ public partial class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Islet", "islet.log");
 
     private static readonly object LogLock = new();
+
+    /// <summary>
+    /// Passed to the new Islet.exe when Islet restarts itself (e.g. after an update): the old copy
+    /// is still closing, so the new one waits for it instead of treating it as a second copy.
+    /// </summary>
+    public const string RestartArg = "--restart";
+
+    private static readonly TimeSpan RestartWait = TimeSpan.FromSeconds(10);
+
+    /// <summary>False when this process found Islet already running and is about to exit.</summary>
+    private bool _isRunningCopy;
 
     public static void Log(string message)
     {
@@ -31,6 +44,18 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Only one Islet at a time. A second launch gives the running islet a little bounce
+        // (so the user can see it's already there) and quietly exits.
+        bool restarting = e.Args.Contains(RestartArg);
+        if (!SingleInstance.TryAcquire(restarting ? RestartWait : TimeSpan.Zero))
+        {
+            if (restarting) Log("重新啟動時，先前的 Islet 沒有在時間內結束；這次啟動取消。");
+            SingleInstance.SignalRunningCopy();
+            Shutdown();
+            return;
+        }
+        _isRunningCopy = true;
+
         // Exceptions on the UI thread: log, show, and keep running when possible.
         DispatcherUnhandledException += (_, args) =>
         {
@@ -49,13 +74,22 @@ public partial class App : Application
         };
 
         base.OnStartup(e);
+
+        var islet = new IsletWindow();
+        MainWindow = islet;
+        islet.Show();
+        SingleInstance.ListenForLaunches(() => Dispatcher.BeginInvoke(new Action(islet.Nudge)));
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Settings and todos are saved shortly after each change; write anything still pending.
-        Islet.Services.SettingsService.Flush();
-        Islet.Services.TodoStore.Flush();
+        if (_isRunningCopy)
+        {
+            // Settings and todos are saved shortly after each change; write anything still pending.
+            SettingsService.Flush();
+            TodoStore.Flush();
+            SingleInstance.Release();
+        }
         base.OnExit(e);
     }
 
