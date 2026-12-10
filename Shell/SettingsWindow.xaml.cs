@@ -42,6 +42,13 @@ public partial class SettingsWindow : Window
         SectionAbout.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Selects 關於 in the sidebar (and shows it).</summary>
+    public void ShowAbout()
+    {
+        if (NavAbout.IsChecked == true) ShowSection("about");
+        else NavAbout.IsChecked = true;
+    }
+
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { Tag: string tag }) ShowSection(tag);

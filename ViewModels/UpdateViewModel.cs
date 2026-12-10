@@ -32,6 +32,10 @@ public sealed class UpdateViewModel : ViewModelBase
     private readonly DispatcherTimer _timer = new();
     private CancellationTokenSource? _downloadCancel;
     private string? _downloadedPath;
+    private bool _preview;
+
+    /// <summary>Whether this copy could install an update (preview mode pretends it can).</summary>
+    private bool CanInstallHere => _preview || UpdateService.CanApply;
 
     private UpdateViewModel()
     {
@@ -132,11 +136,11 @@ public sealed class UpdateViewModel : ViewModelBase
     // What the 關於 page shows and enables.
     public bool CanCheck => Stage is UpdateStage.Idle or UpdateStage.Available or UpdateStage.Ready;
     public bool ShowUpdateCard => Available is not null && Stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Ready;
-    public bool ShowDownload => Stage == UpdateStage.Available && UpdateService.CanApply;
+    public bool ShowDownload => Stage == UpdateStage.Available && CanInstallHere;
     public bool IsDownloading => Stage == UpdateStage.Downloading;
     public bool IsReady => Stage == UpdateStage.Ready;
     public bool CanSkip => ShowUpdateCard && Stage != UpdateStage.Downloading;
-    public bool IsDevBuild => ShowUpdateCard && !UpdateService.CanApply;
+    public bool IsDevBuild => ShowUpdateCard && !CanInstallHere;
     public bool IsSkipped => Available is not null && Available.Version.ToString() == S.SkippedVersion;
 
     public string AvailableTitle => Available is null ? "" : $"發現新版本 v{Available.Version}";
@@ -218,7 +222,7 @@ public sealed class UpdateViewModel : ViewModelBase
 
     public async Task DownloadAsync()
     {
-        if (Stage != UpdateStage.Available || Available is not { } update || !UpdateService.CanApply) return;
+        if (Stage != UpdateStage.Available || Available is not { } update || !CanInstallHere) return;
 
         ErrorText = "";
         Progress = 0;
@@ -226,8 +230,10 @@ public sealed class UpdateViewModel : ViewModelBase
         _downloadCancel = new CancellationTokenSource();
         try
         {
-            _downloadedPath = await UpdateService.DownloadAsync(update, new global::System.Progress<double>(p => Progress = p),
-                _downloadCancel.Token);
+            _downloadedPath = _preview
+                ? await FakeDownloadAsync(_downloadCancel.Token)
+                : await UpdateService.DownloadAsync(update, new global::System.Progress<double>(p => Progress = p),
+                    _downloadCancel.Token);
             Stage = UpdateStage.Ready;
         }
         catch (OperationCanceledException)
@@ -254,6 +260,11 @@ public sealed class UpdateViewModel : ViewModelBase
     {
         if (Stage != UpdateStage.Ready || _downloadedPath is null) return;
         ErrorText = "";
+        if (_preview)
+        {
+            ErrorText = "預覽模式：不會真的替換檔案或重新啟動。";
+            return;
+        }
         try
         {
             UpdateService.ApplyAndRestart(_downloadedPath);
@@ -269,10 +280,13 @@ public sealed class UpdateViewModel : ViewModelBase
     {
         if (Available is not { } update || Stage == UpdateStage.Downloading) return;
 
-        S.SkippedVersion = update.Version.ToString();
-        SettingsService.Update();
+        if (!_preview)   // a preview must not leave a skipped version behind in settings.json
+        {
+            S.SkippedVersion = update.Version.ToString();
+            SettingsService.Update();
+        }
 
-        if (_downloadedPath is not null)
+        if (_downloadedPath is not null && !_preview)
         {
             try { File.Delete(_downloadedPath); }
             catch (Exception ex) { App.Log($"無法刪除略過的更新檔：{ex.Message}"); }
@@ -296,6 +310,35 @@ public sealed class UpdateViewModel : ViewModelBase
         {
             App.Log($"無法開啟發布頁面：{ex.Message}");
         }
+    }
+
+    // ---- Preview (debug builds) ---------------------------------------------------
+
+    /// <summary>
+    /// Pretends a newer version was found, so the 關於 page and the gear's dot can be seen without a real
+    /// release. Start a debug build with --preview-update. Download is simulated; nothing is installed
+    /// and nothing about it is saved.
+    /// </summary>
+    public void ShowPreview()
+    {
+        _preview = true;
+        var v = UpdateService.CurrentVersion;
+        Available = new UpdateInfo(
+            new Version(v.Major, v.Minor, v.Build + 1),
+            "## 新功能\n- 設定的「關於」頁可以檢查與安裝更新\n- 重複開啟 Islet 時，島會彈一下\n\n## 修正\n- **關於** 頁顯示正確的版本號",
+            UpdateService.ReleasesPage, "", 74_500_000, "");
+        StatusText = "";
+        Stage = UpdateStage.Available;
+    }
+
+    private async Task<string> FakeDownloadAsync(CancellationToken cancel)
+    {
+        for (int i = 1; i <= 60; i++)
+        {
+            await Task.Delay(50, cancel);
+            Progress = i / 60.0;
+        }
+        return "preview";
     }
 
     /// <summary>GitHub release notes are Markdown; show them as plain text with simple bullets.</summary>

@@ -12,7 +12,7 @@ namespace Islet.Controls;
 /// Slim vertical scrollbar for the islet's lists, shown as a small dot with a comet trail.
 /// <list type="bullet">
 /// <item>Hidden until the list moves (wheel, touchpad, dragging) or the pointer is over it.</item>
-/// <item>The dot sits on the thumb's centre; the list itself scrolls smoothly (<see cref="SmoothScroller"/>), so the dot moves smoothly with it.</item>
+/// <item>The dot glides after the thumb's centre (and sits right on it while dragged), so it never jumps, even on a tall track.</item>
 /// <item>Clicking the track glides the list (and the dot) to that spot.</item>
 /// <item>A trail follows behind the dot and is pulled in slowly; at the list's edge it is pulled in fast.</item>
 /// <item>The bar only fades out once the dot has settled and the trail is gone.</item>
@@ -25,6 +25,11 @@ namespace Islet.Controls;
 /// </remarks>
 public sealed class CometScrollBar : ScrollBar
 {
+    // Dot position: eases after the thumb instead of sitting exactly on it. On a tall track with a short
+    // scroll range (the settings window) one wheel notch moves the thumb a long way in a few frames,
+    // which made the dot look like it teleported. Dragging still follows the pointer exactly.
+    private const double DotTauMs = 85;
+
     // Dot size
     private const double ScaleTauMs = 60;
     private const double HoverScale = 1.25;
@@ -54,7 +59,7 @@ public sealed class CometScrollBar : ScrollBar
     private bool _rendering;
     private bool _shown;
     private bool _placed;                       // dot/trail positions have been initialised
-    private double _dotY;                       // dot centre (follows the thumb exactly)
+    private double _dotY;                       // dot centre (eases after the thumb; exact while dragging)
     private double _lag;                        // far end of the trail
     private double _scale = 1;
     private TimeSpan _lastFrame;
@@ -228,8 +233,9 @@ public sealed class CometScrollBar : ScrollBar
             _placed = true;
         }
 
-        // 1. The dot sits on the thumb; the list scrolls smoothly, so the dot does too.
-        _dotY = target;
+        // 1. The dot glides after the thumb (on it exactly while being dragged).
+        _dotY = dragging ? target : Approach(_dotY, target, dt, DotTauMs);
+        if (Math.Abs(target - _dotY) < 0.3) _dotY = target;
 
         // 2. The trail chases the dot; once the dot has reached the list's edge, pull it in fast.
         bool atEdge = (Value <= Minimum + 0.5 || Value >= Maximum - 0.5) && Math.Abs(target - _dotY) < 1;

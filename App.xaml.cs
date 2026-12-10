@@ -82,6 +82,10 @@ public partial class App : Application
         MainWindow = islet;
         islet.Show();
         SingleInstance.ListenForLaunches(() => Dispatcher.BeginInvoke(new Action(islet.Nudge)));
+#if DEBUG
+        // Dev only: see the update UI without a real release (dotnet run -- --preview-update).
+        if (e.Args.Contains("--preview-update")) UpdateViewModel.Instance.ShowPreview();
+#endif
         UpdateViewModel.Instance.Start();
     }
 

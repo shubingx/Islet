@@ -253,7 +253,7 @@
                         <TextBlock Text="待辦" VerticalAlignment="Center"/>
                     </StackPanel>
                 </RadioButton>
-                <RadioButton GroupName="Nav" Tag="about" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                <RadioButton x:Name="NavAbout" GroupName="Nav" Tag="about" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
                         <TextBlock Text="關於" VerticalAlignment="Center"/>
@@ -266,7 +266,7 @@
         <Grid Grid.Column="1">
 
             <!-- ===== General ===== -->
-            <ScrollViewer x:Name="SectionGeneral" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="SectionGeneral" Style="{StaticResource IsletScrollViewer}">
                 <StackPanel Margin="32,24,32,32">
                     <TextBlock Text="一般" Style="{StaticResource SectionTitle}"/>
 
@@ -326,7 +326,7 @@
             </ScrollViewer>
 
             <!-- ===== Home background ===== -->
-            <ScrollViewer x:Name="SectionHome" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="SectionHome" Style="{StaticResource IsletScrollViewer}" Visibility="Collapsed">
                 <StackPanel Margin="32,24,32,32">
                     <TextBlock Text="首頁背景" Style="{StaticResource SectionTitle}"/>
 
@@ -520,7 +520,7 @@
             </ScrollViewer>
 
             <!-- ===== Pages ===== -->
-            <ScrollViewer x:Name="SectionPages" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="SectionPages" Style="{StaticResource IsletScrollViewer}" Visibility="Collapsed">
                 <StackPanel Margin="32,24,32,32">
                     <DockPanel Margin="0,0,0,16">
                         <Button DockPanel.Dock="Right" Content="還原預設" Style="{StaticResource ActionButton}"
@@ -564,7 +564,7 @@
             </ScrollViewer>
 
             <!-- ===== Todo ===== -->
-            <ScrollViewer x:Name="SectionTodo" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="SectionTodo" Style="{StaticResource IsletScrollViewer}" Visibility="Collapsed">
                 <StackPanel Margin="32,24,32,32">
                     <TextBlock Text="待辦" Style="{StaticResource SectionTitle}"/>
 
@@ -601,7 +601,7 @@
             </ScrollViewer>
 
             <!-- ===== About ===== -->
-            <ScrollViewer x:Name="SectionAbout" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="SectionAbout" Style="{StaticResource IsletScrollViewer}" Visibility="Collapsed">
                 <StackPanel Margin="32,24,32,32">
                     <TextBlock Text="關於" Style="{StaticResource SectionTitle}"/>
 
@@ -662,11 +662,10 @@
                             <TextBlock Text="你先前略過了這個版本" Style="{StaticResource Caption}" Margin="0,2,0,0"
                                        Visibility="{Binding Update.IsSkipped, Converter={StaticResource BoolToVis}}"/>
 
-                            <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
-                                          Visibility="{Binding Update.HasNotes, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding Update.NotesText}" Style="{StaticResource Caption}" FontSize="12"
-                                           TextWrapping="Wrap" LineHeight="18"/>
-                            </ScrollViewer>
+                            <!-- Shown in full; long notes scroll with the page (no scroller inside a scroller). -->
+                            <TextBlock Text="{Binding Update.NotesText}" Style="{StaticResource Caption}" FontSize="12"
+                                       TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"
+                                       Visibility="{Binding Update.HasNotes, Converter={StaticResource BoolToVis}}"/>
 
                             <ProgressBar Style="{StaticResource MusicProgress}" Height="4" Margin="0,12,0,0"
                                          Minimum="0" Maximum="1" Value="{Binding Update.Progress, Mode=OneWay}"

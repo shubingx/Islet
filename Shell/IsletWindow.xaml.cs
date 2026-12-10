@@ -434,7 +434,13 @@ public partial class IsletWindow : Window
 
     // ---- Settings ----------------------------------------------------------
 
-    private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+    // The gear carries the "new version" dot, so while it shows, the gear goes straight to 關於.
+    // (設定… in the right-click menu still opens wherever the user was.)
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        OpenSettings();
+        if (UpdateViewModel.Instance.HasNotice) _settingsWindow?.ShowAbout();
+    }
 
     /// <summary>Opens the settings window, or brings it to the front if it's already open.</summary>
     private void OpenSettings()
