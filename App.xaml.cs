@@ -75,6 +75,8 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        UpdateService.CleanUpAfterStart();
+
         var islet = new IsletWindow();
         MainWindow = islet;
         islet.Show();
