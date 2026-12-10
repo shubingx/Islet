@@ -1,83 +1,142 @@
 # 打包與發佈（維護者）
 
-這一節是給專案維護者的發佈流程，目標是讓 **不懂電腦的人也能雙擊安裝**：不用裝 .NET、不用開終端機。
+目前每個版本只發佈兩個檔案：單一執行檔 `Islet.exe`（不用安裝、不用另外裝 .NET）和校驗值檔 `SHA256SUMS.txt`。
 
-## 發佈產物
+Islet 的程式內更新（設定 › 關於）直接讀 GitHub Releases，**所以下面的發佈規則一定要遵守**，不然使用者會收不到更新，或被拒絕更新。
 
-每個版本產出三樣東西，上傳到 GitHub Releases：
+## 發佈規則
 
-| 產物 | 說明 |
-| --- | --- |
-| `Islet-Setup-x.y.z.exe` | 安裝精靈，含開始功能表捷徑、開機自動啟動選項、解除安裝；會註冊套件身分，讓通知功能可用 |
-| `Islet-x.y.z-portable.zip` | 免安裝版，解壓即用（無通知功能） |
-| `SHA256SUMS.txt` | 以上檔案的校驗值 |
+| 項目 | 規則 | 原因 |
+| --- | --- | --- |
+| 版本號 | 只改 `Islet.csproj` 的 `<Version>`，格式 `X.Y.Z` | 「關於」頁顯示的版本、跟 Release 比新舊，都是用這個 |
+| Git tag | `vX.Y.Z`，跟 `<Version>` 一樣 | 更新功能從 tag 判斷最新版本；不是這個格式的 tag 會被略過 |
+| 主程式檔名 | 固定 `Islet.exe` | 更新功能靠檔名找要下載的檔案 |
+| 校驗值 | 一起上傳 `SHA256SUMS.txt` | GitHub 會自動替每個上傳的檔案附 SHA-256，這個檔是備援；兩者都拿不到時，程式不會在程式內更新，只提供下載頁連結 |
+| 預先發佈 | 勾選「Set as a pre-release」的版本不會被提示 | 更新功能只看 `releases/latest`，也就是最新的正式版 |
 
-## 步驟 1：發佈成獨立執行檔
+> [!IMPORTANT]
+> 程式下載完會檢查 `Islet.exe` 本身的檔案版本是否等於 tag。如果忘了改 `<Version>` 就上傳，使用者端會出現「下載的檔案版本不是 vX.Y.Z」並拒絕更新。
 
-使用 self-contained 發佈，把 .NET 執行環境一起打包，使用者電腦就不必另外安裝 .NET：
+## 步驟
+
+### 1. 改版本號
+
+把 `Islet.csproj` 的 `<Version>` 改成新版本，例如 `0.4.0`，然後 commit：
+
+```text
+chore: bump version to 0.4.0
+```
+
+### 2. 發佈單一執行檔
 
 ```powershell
 dotnet publish -c Release -r win-x64 `
   --self-contained true `
   -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:Version=1.0.0 `
   -o .\publish\win-x64
 ```
 
-輸出在 `publish\win-x64\`，把這個資料夾壓縮就是免安裝版。
+- **不要**再加 `-p:Version=…`，它會蓋掉 csproj 裡的版本號。
+- 完成後在檔案總管對 `publish\win-x64\Islet.exe` 按右鍵 › 內容 › 詳細資料，確認「檔案版本」是 `0.4.0.0`。
 
-> `.csproj` 已設定 `ApplicationIcon`；發佈前再補上 `Product`、`Company`、`Copyright`、`Version` 等資訊，檔案總管的「內容」裡才會顯示正確名稱。
-
-## 步驟 2：製作安裝精靈
-
-兩種做法擇一（第一次發佈前定案）：
-
-- **方案 A：MSIX 套件**（`Islet.Packaging` 專案）
-  原生取得套件身分，通知監聽直接可用，也能上架 Microsoft Store 與自動更新。缺點是側載安裝需要簽章，否則使用者裝不起來。
-- **方案 B：Inno Setup 安裝檔 + sparse package**
-  傳統 `Setup.exe` 體驗，對一般使用者最熟悉；安裝時註冊一個 sparse package 讓程式取得套件身分。sparse package 同樣需要簽章。
-
-安裝檔應包含：
-
-- [ ] 預設安裝到 `%LOCALAPPDATA%\Programs\Islet`（不需要系統管理員權限）
-- [ ] 開始功能表捷徑，桌面捷徑為選項
-- [ ] 「開機時自動啟動」選項
-- [ ] 中文介面
-- [ ] 解除安裝時詢問是否一併刪除 `%APPDATA%\Islet\`
-- [ ] 升級安裝時保留使用者設定
-
-## 步驟 3：程式碼簽章
-
-未簽章的程式會觸發 SmartScreen 警告，大幅降低一般使用者的信任感；MSIX 與 sparse package 也需要簽章才能安裝。正式發佈前評估：
-
-- 開源專案的免費簽章計畫（例如 SignPath Foundation）
-- Azure Trusted Signing 等雲端簽章服務
-- 購買程式碼簽章憑證
-- 上架 Microsoft Store（由商店簽章）
-
-在取得簽章之前，README 的安裝步驟需保留「仍要執行」的說明。
-
-## 步驟 4：產生校驗值並發佈
+### 3. 產生校驗值
 
 ```powershell
-Get-FileHash .\dist\* -Algorithm SHA256 |
-  ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
-  Set-Content .\dist\SHA256SUMS.txt
+cd .\publish\win-x64
+Get-FileHash .\Islet.exe -Algorithm SHA256 |
+  ForEach-Object { "$($_.Hash.ToLower())  Islet.exe" } |
+  Set-Content -Encoding ascii .\SHA256SUMS.txt
 ```
 
-1. 更新 `CHANGELOG.md`
-2. 建立 Git tag：`git tag v1.0.0 && git push origin v1.0.0`
-3. 在 GitHub 建立 Release，上傳三個檔案，貼上這版的變更摘要
+### 4. 打 tag、建立 Release
 
-之後可改由 GitHub Actions 在推送 tag 時自動完成步驟 1–4，並評估加入 winget 與 Microsoft Store。
+```powershell
+git tag v0.4.0
+git push origin main v0.4.0
+```
+
+在 GitHub 選這個 tag 建立 Release，上傳 `Islet.exe` 和 `SHA256SUMS.txt`。
+
+Release 的說明就是使用者在「關於」頁看到的更新說明。Markdown 的標題、條列、粗體會被轉成純文字和「•」，所以用簡單的格式寫就好，例如：
+
+```markdown
+## 新功能
+- 設定的「關於」頁可以檢查與安裝更新
+
+## 修正
+- 「關於」頁顯示正確的版本號
+```
+
+### 5. 驗證程式內更新
+
+建議每次發佈後馬上做一次，確認新版真的能被更新到。做法是在本機另外做一份「假裝是舊版」的 Islet，讓它更新到剛發佈的版本：
+
+1. 結束正在執行的 Islet（右鍵 › 結束）。
+2. 發佈一份版本號比較低的測試版到另一個資料夾。這裡是故意用 `-p:Version` 蓋掉版本號：
+
+   ```powershell
+   dotnet publish -c Release -r win-x64 --self-contained true `
+     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+     -p:Version=0.3.9 -o C:\Temp\IsletUpdateTest
+   ```
+
+3. 執行 `C:\Temp\IsletUpdateTest\Islet.exe`，打開設定 › 關於 › 檢查更新。
+   - 應該出現「發現新版本 v0.4.0」和更新說明，島上的齒輪會亮青綠點。
+4. 按「下載」，完成後按「重新啟動並更新」。
+   - 島會消失再出現，「關於」頁顯示「版本 0.4.0」和「已更新到 v0.4.0」。
+   - 測試資料夾裡會暫時多一個 `Islet.exe.old`，約 30 秒後自動刪除。
+5. 測完把 `C:\Temp\IsletUpdateTest` 刪掉，再開回原本的 Islet。
+
+> [!WARNING]
+> 測試版**不要**打開「開機時自動啟動」，它會把開機啟動的路徑改成測試資料夾。如果不小心開了，回到原本那份 Islet 再開一次就會改回來。
+
+也可以順便測失敗的情況：拔掉網路再按「檢查更新」，或把測試資料夾設成唯讀再按「重新啟動並更新」。兩種都應該顯示紅字原因，並提供 GitHub 下載頁的連結，原本的 `Islet.exe` 不受影響。
+
+> [!NOTE]
+> v0.3.0 以前的版本沒有更新功能，這些使用者要自己到 GitHub 下載一次新版。之後的版本就能在程式內更新了。發佈第一個有更新功能的版本時，記得在 Release 說明裡提醒這件事。
+
+## 檔案大小與壓縮（待決定）
+
+self-contained 的單一執行檔把 .NET 執行環境一起打包，目前約 166 MB，程式內更新每次都要下載整個檔案。
+
+加上 `-p:EnableCompressionInSingleFile=true` 通常可以小一半左右，代價是每次啟動要先解壓縮，會慢一點。要不要開，請先實測：
+
+```powershell
+# 各發佈一份到不同資料夾
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish\plain
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o .\publish\compressed
+
+# 比較大小
+Get-Item .\publish\plain\Islet.exe, .\publish\compressed\Islet.exe | Select-Object Directory, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
+```
+
+各啟動幾次，比較島出現前要等多久。決定開的話，把它寫進步驟 2 的指令。
+
+## 未來計畫
+
+- **版本號自動化**（待決定）：
+  - 讓 git tag 直接決定版本號（例如 MinVer 套件），或
+  - 寫一個 `release.ps1`，把改版本號、publish、產生校驗值包在一起。
+- **安裝精靈**：
+  - MSIX 套件，或 Inno Setup 加 sparse package。
+  - 兩者都能取得通知監聽需要的套件身分，也都需要程式碼簽章。
+  - 安裝位置預設 `%LOCALAPPDATA%\Programs\Islet`，不需要系統管理員權限。
+  - 有了安裝版之後，程式內更新要依照安裝方式挑對應的檔案（`UpdateService` 已經是依檔名挑選）。
+- **程式碼簽章**：
+  - 未簽章的程式會觸發 SmartScreen 警告。
+  - 可以評估的方式：SignPath Foundation 這類開源免費簽章、Azure Trusted Signing、購買憑證，或上架 Microsoft Store。
+- **GitHub Actions**：推送 tag 時自動完成步驟 2～4。
 
 ## 發佈前檢查清單
 
-- [ ] 在乾淨的 Windows 10 與 Windows 11（沒裝 .NET）上安裝測試
-- [ ] 100%、125%、150% 縮放與多螢幕下版面正確
-- [ ] 通知授權流程可以順利完成
-- [ ] 解除安裝乾淨，升級後設定仍在
+- [ ] `<Version>`、tag、`Islet.exe` 的檔案版本三者一致
+- [ ] Release 裡有 `Islet.exe` 和 `SHA256SUMS.txt`，而且沒有勾選 pre-release
+- [ ] 照[步驟 5](#5-驗證程式內更新)從舊版成功更新到新版
+- [ ] 在沒裝 .NET 的 Windows 10 和 Windows 11 上都能直接執行
+- [ ] 100%、125%、150% 縮放與多螢幕下，版面都正確
 - [ ] `THIRD-PARTY-NOTICES.md` 已更新
 
 ---

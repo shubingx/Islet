@@ -47,9 +47,9 @@ Islet 是一款給 Windows 10／11 用的「靈動島」。
 
 **需求**：Windows 10 版本 2004（組建 19041）以上，或 Windows 11（x64）。
 
-正式安裝檔還沒有發佈。發佈後到 [Releases](https://github.com/shubingx/Islet/releases/latest) 下載 `Islet-Setup-x.y.z.exe`，雙擊安裝即可，不需要另外裝 .NET。
+到 [Releases](https://github.com/shubingx/Islet/releases/latest) 下載 `Islet.exe`，放到固定的資料夾後雙擊執行，不用安裝，也不用另外裝 .NET。之後有新版本時，可以在設定 › 關於 直接更新。詳見[使用說明](docs/user-guide.md#下載與安裝)。
 
-目前想試用的話，請照[開發指南](docs/development.md#從原始碼執行)從原始碼執行：
+想從原始碼執行的話，請照[開發指南](docs/development.md#從原始碼執行)：
 
 ```powershell
 git clone https://github.com/shubingx/Islet.git
