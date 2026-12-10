@@ -10,6 +10,12 @@
     <RootNamespace>Islet</RootNamespace>
     <AssemblyName>Islet</AssemblyName>
     <ApplicationIcon>Assets\Islet.ico</ApplicationIcon>
+
+    <!-- The one place the version lives. Bump it for each release and tag the commit vX.Y.Z;
+         the updater compares this against the latest GitHub release. -->
+    <Version>0.3.0</Version>
+    <Product>Islet</Product>
+    <Copyright>© shubingx</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
