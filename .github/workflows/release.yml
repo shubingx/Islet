@@ -1,0 +1,110 @@
+# Builds Islet.exe when a vX.Y.Z tag is pushed, and refuses to release it unless
+# the tag, <Version> in Islet.csproj and the exe's file version all agree.
+# The result is a draft release: write the notes on GitHub, then publish it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed to check that the tag is on main
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 檢查 tag 與 Islet.csproj 的版本號
+        id: version
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            Write-Output "::error::tag「$env:TAG」不是 vX.Y.Z 格式，程式內更新會略過它。請刪掉這個 tag，改用例如 v0.5.0。"
+            exit 1
+          }
+          $expected = $env:TAG.Substring(1)
+
+          # Ask MSBuild rather than parsing the XML, so a Directory.Build.props would count too.
+          $csproj = (dotnet msbuild Islet.csproj -getProperty:Version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($csproj -ne $expected) {
+            Write-Output "::error file=Islet.csproj::Islet.csproj 的 <Version> 是 $csproj，但 tag 是 $env:TAG。先把 <Version> 改成 $expected 並 commit，再把 tag 打在那個 commit 上。"
+            exit 1
+          }
+
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::$env:TAG 指到的 commit 不在 main 上（可能忘了先 push main）。"
+            exit 1
+          }
+
+          Write-Output "tag、<Version> 都是 $expected"
+          "version=$expected" >> $env:GITHUB_OUTPUT
+
+      - name: 發佈單一執行檔
+        run: >
+          dotnet publish Islet.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish/win-x64
+
+      - name: 檢查 Islet.exe 的檔案版本
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+          # The in-app updater compares exactly these three parts against the tag.
+          $info = (Get-Item publish/win-x64/Islet.exe).VersionInfo
+          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+          Write-Output "FileVersion: $($info.FileVersion)  ProductVersion: $($info.ProductVersion)"
+          if ($actual -ne $env:VERSION) {
+            Write-Output "::error::Islet.exe 的檔案版本是 $actual，不是 $env:VERSION。使用者端會拒絕這次更新。"
+            exit 1
+          }
+
+      - name: 產生 SHA256SUMS.txt
+        working-directory: publish/win-x64
+        run: |
+          Get-FileHash Islet.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  Islet.exe" } |
+            Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: 保留建置結果
+        uses: actions/upload-artifact@v4
+        with:
+          name: Islet-${{ env.TAG }}
+          path: |
+            publish/win-x64/Islet.exe
+            publish/win-x64/SHA256SUMS.txt
+
+      - name: 建立 Release 草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "::error::GitHub 上已經有 $env:TAG 的 Release，為了不蓋掉已發佈的檔案，這裡不動它。建置結果可以在這次執行的 Artifacts 下載。"
+            exit 1
+          }
+
+          gh release create $env:TAG `
+            publish/win-x64/Islet.exe `
+            publish/win-x64/SHA256SUMS.txt `
+            --draft --verify-tag --title $env:TAG `
+            --notes "（在這裡寫更新說明，寫完按 Publish release。這段文字會顯示在 Islet 的「關於」頁。）"

@@ -17,6 +17,35 @@ Islet 的程式內更新（設定 › 關於）直接讀 GitHub Releases，**所
 > [!IMPORTANT]
 > 程式下載完會檢查 `Islet.exe` 本身的檔案版本是否等於 tag。如果忘了改 `<Version>` 就上傳，使用者端會出現「下載的檔案版本不是 vX.Y.Z」並拒絕更新。
 
+## 自動發佈（GitHub Actions）
+
+推送 `vX.Y.Z` tag 時，[`.github/workflows/release.yml`](../.github/workflows/release.yml) 會在 GitHub 上自動做完下面的步驟 2～4，並且在每一步檢查版本號：
+
+1. tag 必須是 `vX.Y.Z` 格式，tag 指到的 commit 也必須已經在 `main` 上。
+2. 那個 commit 裡 `Islet.csproj` 的 `<Version>` 必須等於 tag（去掉 `v`）。
+3. 編出來的 `Islet.exe` 檔案版本必須等於 tag。
+4. 都通過才產生 `SHA256SUMS.txt`，並建立一個 **Release 草稿**，附上兩個檔案。
+
+任何一項不符，workflow 就會失敗，不會建立 Release，錯誤訊息會寫哪裡不對。所以平常的發佈流程變成：
+
+```powershell
+# 1. 改好 <Version> 並 commit（例如 0.5.0）
+git commit -am "chore: bump version to 0.5.0"
+# 2. 先推 main，再打 tag 推上去
+git push origin main
+git tag v0.5.0
+git push origin v0.5.0
+```
+
+然後到 GitHub 的 Releases 頁找到 v0.5.0 的草稿，寫好更新說明，按 **Publish release**。
+
+> [!NOTE]
+> 如果 GitHub 上已經有同一個 tag 的 Release，workflow 不會覆蓋它，只會把編好的檔案留在那次執行的 Artifacts。
+>
+> 檢查失敗時，修好之後要把 tag 移到新的 commit：`git tag -d v0.5.0`、`git push origin :refs/tags/v0.5.0`，再重新打 tag 推上去。
+
+下面是手動發佈的步驟，GitHub Actions 不能用的時候照著做。
+
 ## 步驟
 
 ### 1. 改版本號
@@ -128,7 +157,6 @@ Get-Item .\publish\plain\Islet.exe, .\publish\compressed\Islet.exe | Select-Obje
 - **程式碼簽章**：
   - 未簽章的程式會觸發 SmartScreen 警告。
   - 可以評估的方式：SignPath Foundation 這類開源免費簽章、Azure Trusted Signing、購買憑證，或上架 Microsoft Store。
-- **GitHub Actions**：推送 tag 時自動完成步驟 2～4。
 
 ## 發佈前檢查清單
 
