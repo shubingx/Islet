@@ -47,12 +47,9 @@ public partial class IsletWindow : Window
     private readonly DispatcherTimer _peekTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private readonly DispatcherTimer _nudgeTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
-    // Auto-hide: the collapsed islet slides out of the top of the screen (see "Auto-hide" below).
-    private const double HiddenOffset = -70;    // far enough up to take the shadow along
-    private const int EdgeDwellMs = 100;        // the cursor rests on the screen edge this long before the islet comes out
-    private static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan HideNoticeDelay = TimeSpan.FromSeconds(2);  // after start-up / switching it on
-    private readonly DispatcherTimer _hideTimer = new() { Interval = HideDelay };
+    // Auto-hide: the islet slides out of the top of the screen (see "Auto-hide" below).
+    // The collapsed islet only shows for this long, after start-up, a nudge or switching auto-hide on.
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly SpringAnimator _slideSpring = new(new[] { 0.0 }, stiffness: GrowStiffness, damping: GrowDamping);
     private readonly TranslateTransform _slide = new();
     private bool _autoHide;
@@ -120,12 +117,12 @@ public partial class IsletWindow : Window
         {
             _collapseTimer.Stop();
             if (!_pinned && !_mouseOver && !_menuOpen && !_todoDrag.IsDragging && !TodoTimePill.IsPickerOpen)
-                SetState(IsletState.Idle);
+                Collapse();
         };
         _peekTimer.Tick += (_, _) =>
         {
             _peekTimer.Stop();
-            if (_state == IsletState.Peek && !_mouseOver) SetState(IsletState.Idle);
+            if (_state == IsletState.Peek && !_mouseOver) Collapse();
         };
 
         _nudgeTimer.Tick += (_, _) => EndNudge();
@@ -133,7 +130,11 @@ public partial class IsletWindow : Window
         IsletHost.RenderTransform = _slide;
         _slideSpring.Updated += v => _slide.Y = v[0];
         _slideSpring.Completed += OnSlideCompleted;
-        _hideTimer.Tick += (_, _) => TryHide();
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            if (_autoHide && _state == IsletState.Idle && !_mouseOver) HideIslet();
+        };
 
         _vm.PeekRequested += OnPeekRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
@@ -212,25 +213,28 @@ public partial class IsletWindow : Window
 
         UpdateLayers(next);
         UpdatePerfSampling();
-
-        if (next == IsletState.Idle) ScheduleHide(HideDelay);
-        else _hideTimer.Stop();
     }
 
-    private void UpdateLayers(IsletState state)
+    private void UpdateLayers(IsletState state, bool instant = false)
     {
         bool idle = state == IsletState.Idle;
         bool peek = state == IsletState.Peek;
         bool expanded = state == IsletState.Expanded;
 
-        Fade(IdleLayer, idle ? 1 : 0, idle ? 130 : 60, idle ? 40 : 0);
-        Fade(PeekLayer, peek ? 1 : 0, peek ? 150 : 70, peek ? 60 : 0);
-        Fade(ExpandedLayer, expanded ? 1 : 0, expanded ? 140 : 50, expanded ? 50 : 0);
+        Fade(IdleLayer, idle ? 1 : 0, idle ? 130 : 60, idle ? 40 : 0, instant);
+        Fade(PeekLayer, peek ? 1 : 0, peek ? 150 : 70, peek ? 60 : 0, instant);
+        Fade(ExpandedLayer, expanded ? 1 : 0, expanded ? 140 : 50, expanded ? 50 : 0, instant);
     }
 
-    private static void Fade(UIElement element, double to, int durationMs, int delayMs)
+    private static void Fade(UIElement element, double to, int durationMs, int delayMs, bool instant)
     {
         element.IsHitTestVisible = to > 0;
+        if (instant)
+        {
+            element.BeginAnimation(OpacityProperty, null);
+            element.Opacity = to;
+            return;
+        }
         element.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(durationMs))
         {
             BeginTime = TimeSpan.FromMilliseconds(delayMs),
@@ -307,7 +311,7 @@ public partial class IsletWindow : Window
         _mouseOver = true;
         _collapseTimer.Stop();
         _peekTimer.Stop();
-        _hideTimer.Stop();
+        _noticeTimer.Stop();
         if (_state != IsletState.Expanded && !_hoverSuppressed) _hoverTimer.Start();
     }
 
@@ -316,7 +320,6 @@ public partial class IsletWindow : Window
         _mouseOver = false;
         _hoverSuppressed = false;
         _hoverTimer.Stop();
-        if (_state == IsletState.Idle) ScheduleHide(HideDelay);
         if (_state == IsletState.Peek) { _peekTimer.Stop(); _peekTimer.Start(); }
         if (_pinned) return;
         _collapseTimer.Stop();
@@ -327,57 +330,83 @@ public partial class IsletWindow : Window
     {
         if (e.Key != Key.Escape) return;
         _pinned = false;
-        SetState(IsletState.Idle);
+        Collapse();
     }
 
     // ---- Auto-hide ---------------------------------------------------------
 
-    // Hidden is separate from IsletState: any state can come out of hiding (a peek slides out as a peek),
-    // but only the collapsed islet goes into it. Once out of sight the window itself is hidden as well.
+    // Hidden is separate from IsletState: the islet slides in and out as whatever it is (the panel as a
+    // panel, a peek as a peek), without turning into the capsule on the way. Once out of sight the window
+    // itself is hidden too, and the islet waits there collapsed.
 
-    private void ScheduleHide(TimeSpan delay)
+    /// <summary>The islet is no longer needed: back to the capsule, or off the screen with auto-hide.</summary>
+    private void Collapse()
     {
-        _hideTimer.Stop();
-        if (!_autoHide || _hidden) return;
-        _hideTimer.Interval = delay;
-        _hideTimer.Start();
+        if (_autoHide) HideIslet();
+        else SetState(IsletState.Idle);
     }
 
-    /// <summary>Hides the islet unless it's in use. Nothing is lost by giving up here: the cursor leaving
-    /// and the islet collapsing both schedule another try.</summary>
-    private void TryHide()
-    {
-        _hideTimer.Stop();
-        if (!_autoHide || _hidden || _state != IsletState.Idle || _mouseOver || _pinned || _menuOpen) return;
+    /// <summary>How far up an islet of this state has to go to take its shadow along.</summary>
+    private static double HiddenOffset(IsletState state) => -(SizeOf(state).H + TopMargin + BottomPad);
 
+    private void HideIslet()
+    {
+        if (_hidden) return;
         _hidden = true;
+        _mouseOver = false;
+        _hoverSuppressed = false;
+        _hoverTimer.Stop();
+        _collapseTimer.Stop();
+        _peekTimer.Stop();
+        _noticeTimer.Stop();
         _edgeSince = null;
-        _edgeSuppressed = false;
+        _edgeSuppressed = true;   // e.g. Esc with the cursor still at the edge: don't come straight back
+        SetClickThrough(true);
+
         _slideSpring.Stiffness = ShrinkStiffness;
         _slideSpring.Damping = ShrinkDamping;
-        _slideSpring.SetTarget(HiddenOffset);
+        _slideSpring.SetTarget(HiddenOffset(_state));
     }
 
     private void OnSlideCompleted()
     {
         if (!_hidden) return;
         Hide();
+        JumpTo(IsletState.Idle);
         UpdateEqualizer();
     }
 
-    /// <summary>Brings a hidden islet back; does nothing when it's already showing.</summary>
-    private void Reveal()
+    /// <summary>Slides a hidden islet in as <paramref name="state"/>; does nothing when it's already showing.</summary>
+    private void Reveal(IsletState state)
     {
         if (!_hidden) return;
         _hidden = false;
+
+        JumpTo(state);
+        double from = HiddenOffset(state);
+        _slideSpring.Reset(from);
+        _slide.Y = from;
+        UpdateLayout();
         if (!IsVisible) Show();   // ShowActivated is off, so this doesn't take focus
         UpdateEqualizer();
+
         _slideSpring.Stiffness = GrowStiffness;
         _slideSpring.Damping = GrowDamping;
         _slideSpring.SetTarget(0);
     }
 
-    /// <summary>While hidden: the cursor resting on the screen edge above the islet brings it out.</summary>
+    /// <summary>Changes state without the size and fade animations, for while the islet is out of sight.</summary>
+    private void JumpTo(IsletState state)
+    {
+        SetState(state);
+        var (w, h, r) = SizeOf(state);
+        _spring.Reset(w, h, r);
+        ApplyIsletSize(w, h, r);
+        ApplyWindowSize(state);
+        UpdateLayers(state, instant: true);
+    }
+
+    /// <summary>While hidden: the cursor resting on the screen edge above the islet brings the panel out.</summary>
     private void EdgePoll(bool atEdge)
     {
         if (!atEdge)
@@ -390,14 +419,15 @@ public partial class IsletWindow : Window
         // Dragging a window to the top, or clicking a tab there, isn't asking for the islet.
         if (NativeMethods.IsKeyDown(NativeMethods.VK_LBUTTON) || NativeMethods.IsKeyDown(NativeMethods.VK_RBUTTON))
             _edgeSuppressed = true;
-        if (_edgeSuppressed) return;
+        if (_edgeSuppressed || IsVisible) return;   // visible: still on its way out
 
+        // The panel covers what's underneath and takes clicks, so wait as long as the capsule would.
         long now = Environment.TickCount64;
         _edgeSince ??= now;
-        if (now - _edgeSince < EdgeDwellMs) return;
+        if (now - _edgeSince < SettingsService.Current.General.HoverDelayMs) return;
 
-        Reveal();
-        ScheduleHide(HideDelay);   // in case the cursor is gone before the next poll sees it on the islet
+        Reveal(IsletState.Expanded);
+        _mouseOver = true;   // so that the next poll notices if the cursor has already left
     }
 
     // ---- Peek --------------------------------------------------------------
@@ -405,9 +435,9 @@ public partial class IsletWindow : Window
     private void OnPeekRequested()
     {
         // The expanded islet already shows everything; only peek from smaller states.
-        if (_state == IsletState.Expanded) return;
+        if (_state == IsletState.Expanded && !_hidden) return;
 
-        Reveal();
+        Reveal(IsletState.Peek);
         SetState(IsletState.Peek);
         _peekTimer.Stop();
         _peekTimer.Start();
@@ -423,8 +453,8 @@ public partial class IsletWindow : Window
     /// <summary>Bounces the islet once, in whatever state it's in. Called when Islet is launched again.</summary>
     public void Nudge()
     {
-        Reveal();
-        if (_state == IsletState.Idle && !_mouseOver) ScheduleHide(HideNoticeDelay);
+        Reveal(IsletState.Idle);
+        ShowNotice();
 
         _nudgeState = _state;
         var (w, h, r) = SizeOf(_state);
@@ -582,13 +612,20 @@ public partial class IsletWindow : Window
         _autoHide = on;
         if (!on)
         {
-            _hideTimer.Stop();
-            Reveal();
+            _noticeTimer.Stop();
+            Reveal(IsletState.Idle);
         }
-        else if (_state == IsletState.Idle && !_mouseOver)
+        else
         {
-            ScheduleHide(HideNoticeDelay);   // stay a moment, so the user sees where it goes
+            ShowNotice();   // stay a moment, so the user sees where it goes
         }
+    }
+
+    /// <summary>With auto-hide on, lets the capsule show for a moment before it hides.</summary>
+    private void ShowNotice()
+    {
+        _noticeTimer.Stop();
+        if (_autoHide && _state == IsletState.Idle && !_mouseOver) _noticeTimer.Start();
     }
 
     /// <summary>Shows only the enabled pages, in the order chosen in Settings → 分頁.
