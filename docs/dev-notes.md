@@ -17,9 +17,9 @@
 
 2026-11-29 在玩遊戲時發現，當時只讀程式碼分析，沒有實測數據。依建議的處理順序：
 
-1. 沒有全螢幕偵測。`Topmost` + `AllowsTransparency` 的視窗疊在全螢幕畫面上，可能讓遊戲失去 independent flip。做法：偵測前景視窗是否全螢幕，或用 `SHQueryUserNotificationState`，然後隱藏島並暫停動畫與計時器。
-2. 等化器動畫（`UpdateEqualizer`）只要在播音樂就以 `RepeatBehavior.Forever` 全速重畫，旁邊還有 `DropShadowEffect`。做法：只在收合且看得見時播放，並用 `Timeline.SetDesiredFrameRate` 降到約 20 fps。
-3. 視窗隱藏時，`HoverPoll`（30 ms）等計時器仍在跑。
+1. ~~沒有全螢幕偵測~~：已加上 `FullscreenWatcher`，全螢幕時隱藏視窗並停掉等化器和 `HoverPoll`，**對卡頓有沒有效還沒實測**。原本的推測：`Topmost` + `AllowsTransparency` 的視窗疊在全螢幕畫面上，可能讓遊戲失去 independent flip。
+2. 等化器動畫（`UpdateEqualizer`）只要在播音樂就以 `RepeatBehavior.Forever` 全速重畫，旁邊還有 `DropShadowEffect`。隱藏時已經停止；一般情況還沒改，做法：只在收合且看得見時播放，並用 `Timeline.SetDesiredFrameRate` 降到約 20 fps。
+3. 視窗隱藏時，`HoverPoll`（30 ms）等計時器仍在跑。全螢幕時已停掉 `HoverPoll`；平常自動隱藏時要靠它偵測上緣，仍會跑。
 
 快速驗證：開遊戲前先暫停音樂，或結束 Islet，看卡頓有沒有消失。
 
@@ -36,7 +36,7 @@
 12 月評估的結論：還不適合叫 1.0，但可以發 **v0.5.0 公開測試版**。維護者同意這個方向，順序是建議。
 
 1. 錄一段約 10 秒的 GIF（展開、切歌），放進 README 的 `docs/images/preview.gif`，再到社群分享、收集回饋。
-2. 全螢幕自動隱藏（同時處理上面的遊戲卡頓）。
+2. ~~全螢幕自動隱藏~~（已做；用遊戲實測上面的卡頓有沒有改善）。
 3. 改成輸入待辦時才取得焦點。
 4. 修正開機啟動路徑。
 5. 1.x 再處理：套件身分、程式碼簽章、安裝檔。
