@@ -74,6 +74,8 @@ public partial class IsletWindow : Window
     private double _neckBreak;       // gap to the screen edge at which the neck snaps; 0 = no neck
     private double _baseW, _baseH, _baseR;   // size of the islet itself, whatever shape the drop is in
     private bool _autoHide;
+    private readonly FullscreenWatcher _fullscreenWatcher = new();
+    private bool _fullscreen;        // another window covers the screen (and the setting to hide then is on)
     private bool _hidden;            // out of sight, or sliding there
     private bool _edgeSuppressed;    // a mouse button was used at the edge; ignore it until the cursor leaves
     private long? _edgeSince;        // when the cursor reached the edge above the hidden islet
@@ -112,16 +114,12 @@ public partial class IsletWindow : Window
         TodoTimePill.PickerClosed += () =>
         {
             // The calendar lies outside the islet; collapse now if the cursor isn't back on it.
-            if (_mouseOver || _pinned) return;
-            _collapseTimer.Stop();
-            _collapseTimer.Start();
+            CollapseSoon();
         };
         _todoDrag.DragFinished += () =>
         {
             // The cursor may have left the islet while dragging; collapse now that it's let go.
-            if (_mouseOver || _pinned) return;
-            _collapseTimer.Stop();
-            _collapseTimer.Start();
+            CollapseSoon();
         };
 
         var idle = SizeOf(IsletState.Idle);
@@ -137,8 +135,7 @@ public partial class IsletWindow : Window
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (!_pinned && !_mouseOver && !_menuOpen && !_todoDrag.IsDragging && !TodoTimePill.IsPickerOpen)
-                Collapse();
+            if (!StaysOpen && !_mouseOver && !IsBusy) Collapse();
         };
         _peekTimer.Tick += (_, _) =>
         {
@@ -156,8 +153,10 @@ public partial class IsletWindow : Window
         _noticeTimer.Tick += (_, _) =>
         {
             _noticeTimer.Stop();
-            if (_autoHide && _state == IsletState.Idle && !_mouseOver) HideIslet();
+            if (StaysHidden && _state == IsletState.Idle && !_mouseOver) HideIslet();
         };
+
+        _fullscreenWatcher.Changed += () => SetFullscreen(_fullscreenWatcher.IsFullscreen);
 
         _vm.PeekRequested += OnPeekRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
@@ -361,7 +360,13 @@ public partial class IsletWindow : Window
         _hoverSuppressed = false;
         _hoverTimer.Stop();
         if (_state == IsletState.Peek) { _peekTimer.Stop(); _peekTimer.Start(); }
-        if (_pinned) return;
+        CollapseSoon();
+    }
+
+    /// <summary>Collapses after the usual delay, unless the cursor is on the islet or it's pinned open.</summary>
+    private void CollapseSoon()
+    {
+        if (_mouseOver || StaysOpen) return;
         _collapseTimer.Stop();
         _collapseTimer.Start();
     }
@@ -373,16 +378,26 @@ public partial class IsletWindow : Window
         Collapse();
     }
 
-    // ---- Auto-hide ---------------------------------------------------------
+    // ---- Hiding (auto-hide, fullscreen) ------------------------------------
+
+    // Two separate reasons to stay hidden: auto-hide, where the screen edge brings the islet out, and a
+    // fullscreen window, where only a peek does.
+    private bool StaysHidden => _autoHide || _fullscreen;
+
+    /// <summary>Pinned open. A fullscreen window overrules it until it's gone.</summary>
+    private bool StaysOpen => _pinned && !_fullscreen;
+
+    /// <summary>Something that belongs to the islet is open or going on; hiding now would take it along.</summary>
+    private bool IsBusy => _menuOpen || _todoDrag.IsDragging || TodoTimePill.IsPickerOpen;
 
     // Hidden is separate from IsletState: the islet slides in and out as whatever it is (the panel as a
     // panel, a peek as a peek), without turning into the capsule on the way. Once out of sight the window
     // itself is hidden too, and the islet waits there collapsed.
 
-    /// <summary>The islet is no longer needed: back to the capsule, or off the screen with auto-hide.</summary>
+    /// <summary>The islet is no longer needed: back to the capsule, or off the screen.</summary>
     private void Collapse()
     {
-        if (_autoHide) HideIslet();
+        if (StaysHidden) HideIslet();
         else SetState(IsletState.Idle);
     }
 
@@ -478,6 +493,44 @@ public partial class IsletWindow : Window
         }
         shape.Freeze();
         Neck.Data = shape;
+    }
+
+    private void SetFullscreen(bool on)
+    {
+        if (on == _fullscreen) return;
+        _fullscreen = on;
+        if (on)
+        {
+            // Nothing reacts to the cursor in fullscreen: neither the screen edge nor a peek.
+            _hoverPoll.Stop();
+            _hoverTimer.Stop();
+            _mouseOver = false;
+
+            if (_state == IsletState.Peek && !_hidden)
+            {
+                _peekTimer.Stop();
+                _peekTimer.Start();   // let it be read; it hides when it's done
+            }
+            else if (!IsBusy)
+            {
+                HideIslet();          // busy: CollapseSoon hides it afterwards
+            }
+            return;
+        }
+
+        _edgeSince = null;
+        _hoverPoll.Start();
+        if (_pinned)
+        {
+            _peekTimer.Stop();
+            Reveal(IsletState.Expanded);
+            SetState(IsletState.Expanded);   // a peek or the capsule was showing
+        }
+        else if (!_autoHide)
+        {
+            Reveal(IsletState.Idle);
+        }
+        if (_state == IsletState.Expanded) CollapseSoon();
     }
 
     private void HideIslet()
@@ -664,9 +717,7 @@ public partial class IsletWindow : Window
     private void Menu_Closed(object sender, RoutedEventArgs e)
     {
         _menuOpen = false;
-        if (_mouseOver || _pinned) return;
-        _collapseTimer.Stop();
-        _collapseTimer.Start();
+        CollapseSoon();
     }
 
     private void SyncMenu(ItemCollection items)
@@ -752,6 +803,7 @@ public partial class IsletWindow : Window
         _hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, general.HoverDelayMs));
         _collapseTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, general.CollapseDelayMs));
         ApplyAutoHide(general.AutoHide);
+        _fullscreenWatcher.Enabled = general.HideInFullscreen;
         ApplyPages();
     }
 
@@ -761,6 +813,7 @@ public partial class IsletWindow : Window
         _autoHide = on;
         if (!on)
         {
+            if (_fullscreen) return;   // comes back when that's over
             _noticeTimer.Stop();
             Reveal(IsletState.Idle);
         }
@@ -770,11 +823,11 @@ public partial class IsletWindow : Window
         }
     }
 
-    /// <summary>With auto-hide on, lets the capsule show for a moment before it hides.</summary>
+    /// <summary>With auto-hide on (or in fullscreen), lets the capsule show for a moment before it hides.</summary>
     private void ShowNotice()
     {
         _noticeTimer.Stop();
-        if (_autoHide && _state == IsletState.Idle && !_mouseOver) _noticeTimer.Start();
+        if (StaysHidden && _state == IsletState.Idle && !_mouseOver) _noticeTimer.Start();
     }
 
     /// <summary>Shows only the enabled pages, in the order chosen in Settings → 分頁.
@@ -857,11 +910,7 @@ public partial class IsletWindow : Window
             MessageBox.Show(this, "這個檔案無法當作圖片開啟，請換一張試試。", "Islet",
                             MessageBoxButton.OK, MessageBoxImage.Warning);
 
-        if (!_mouseOver && !_pinned)
-        {
-            _collapseTimer.Stop();
-            _collapseTimer.Start();
-        }
+        CollapseSoon();
     }
 
     // ---- Pages (dots + mouse wheel) ----------------------------------------

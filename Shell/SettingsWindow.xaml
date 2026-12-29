@@ -334,6 +334,18 @@
                         </DockPanel>
                     </Border>
 
+                    <Border Style="{StaticResource SettingCard}">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                      IsChecked="{Binding HideInFullscreen, Mode=TwoWay}"/>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="全螢幕時隱藏" Style="{StaticResource RowTitle}"/>
+                                <TextBlock Text="玩遊戲、看全螢幕影片或簡報時收起來，固定展開也一樣，離開全螢幕後恢復。有新提示時仍會短暫出現；不想被打擾可以開勿擾。"
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
                     <TextBlock Text="勿擾、模式與固定展開，可以在島上按右鍵快速切換。" Style="{StaticResource Caption}"
                                Margin="2,8,0,0"/>
                 </StackPanel>

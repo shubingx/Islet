@@ -34,6 +34,9 @@ public sealed class GeneralSettings
 
     /// <summary>Slide the collapsed islet out of the top of the screen until the cursor touches the edge there.</summary>
     public bool AutoHide { get; set; }
+
+    /// <summary>Keep the islet out of sight while another window covers the whole screen, except for peeks.</summary>
+    public bool HideInFullscreen { get; set; } = true;
 }
 
 public sealed class HomeSettings
