@@ -44,13 +44,16 @@ dotnet run -- --preview-update   # 只有 Debug：不用真的 Release 就能看
 
 | 要做什麼 | 先讀 |
 | --- | --- |
-| 找之前的決定、已知問題、下一步 | `docs/dev-notes.md` |
-| 功能狀態與路線 | `docs/roadmap.md` |
-| 改待辦（存檔、時間膠囊、排序、提醒） | `docs/todo.md` |
+| 看功能範圍與狀態、需求編號 | `docs/requirements.md` |
+| 改行為、介面、樣式或動畫 | `docs/design.md` |
+| 改島的狀態、隱藏、資料流 | `docs/architecture.md` |
+| 改服務、存檔格式；腳本草案 | `docs/technical.md` |
+| 決定改完要測什麼 | `docs/testing.md` |
+| 程式、隱私、授權規範 | `docs/conventions.md` |
+| 找之前的決定與原因 | `docs/decisions.md` |
+| 已知問題、下一步 | `docs/roadmap.md` |
 | 改版本號、發佈、改更新功能 | `docs/packaging.md`（規則不照做，使用者會更新失敗） |
-| 腳本系統 | `docs/scripting.md` |
-| 最初的設計理念 | `docs/design.md` |
 
-`docs/design.md` 是 2026 年 11 月的原始設計，技術棧（.NET 8、Hosting、Serilog 等）、四層目錄和「待你決定」的授權都已過時；與程式碼或其他文件衝突時，以程式碼和其他文件為準。
+文件與程式碼衝突時，以程式碼為準並修正文件。不替單一功能另外開文件，同一條規則只寫在一個地方。
 
-功能有變動時，同步更新 `docs/roadmap.md` 和 `docs/user-guide.md`。`README.md` 只寫給一般使用者看：做什麼、怎麼用、基本技術；技術細節放 `docs/`。
+功能有變動時，同步更新 `docs/` 裡受影響的文件和 `USER_GUIDE.md`（規則見 `docs/conventions.md` 的「文件」）。`README.md` 只寫給一般使用者看：做什麼、怎麼用、基本技術；技術細節放 `docs/`。

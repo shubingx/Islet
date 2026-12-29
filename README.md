@@ -14,7 +14,7 @@
 ![狀態](https://img.shields.io/badge/狀態-測試版-orange)
 ![授權](https://img.shields.io/badge/授權-MIT-green)
 
-[功能](#-功能) · [安裝](#-安裝) · [怎麼用](#-怎麼用) · [技術](#️-用什麼做的) · [文件](docs/README.md)
+[功能](#-功能) · [安裝](#-安裝) · [怎麼用](#️-怎麼用) · [技術](#️-用什麼做的) · [文件](docs/README.md)
 
 </div>
 
@@ -41,15 +41,15 @@ Islet 是一款給 Windows 10／11 用的「靈動島」。
 - ✅ **待辦**：隨手記下要做的事，可以用滾輪幫它設時間。快到期時收合的島會出現倒數圓環，到期前 10 分鐘和到期時會提醒你。往左滑或丟出島外就刪除，重開也不會不見。
 - ⚙️ **設定**：開機自動啟動、展開速度、分頁要顯示哪些、排列順序。
 
-各功能目前的完成度請看[專案進度](docs/roadmap.md)。
+各功能目前的完成度請看[需求與進度](docs/requirements.md)。
 
 ## 📥 安裝
 
 **需求**：Windows 10 版本 2004（組建 19041）以上，或 Windows 11（x64）。
 
-到 [Releases](https://github.com/shubingx/Islet/releases/latest) 下載 `Islet.exe`，放到固定的資料夾後雙擊執行，不用安裝，也不用另外裝 .NET。之後有新版本時，可以在設定 › 關於 直接更新。詳見[使用說明](docs/user-guide.md#下載與安裝)。
+到 [Releases](https://github.com/shubingx/Islet/releases/latest) 下載 `Islet.exe`，放到固定的資料夾後雙擊執行，不用安裝，也不用另外裝 .NET。之後有新版本時，可以在設定 › 關於 直接更新。詳見[使用說明](USER_GUIDE.md#下載與安裝)。
 
-想從原始碼執行的話，請照[開發指南](docs/development.md#從原始碼執行)：
+想從原始碼執行的話，請照[開發環境](docs/conventions.md#開發環境)：
 
 ```powershell
 git clone https://github.com/shubingx/Islet.git
@@ -139,7 +139,7 @@ stateDiagram-v2
     Expanded --> Expanded: 滾輪／圓點切換分頁
 ```
 
-完整的操作方式和常見問題請看[使用說明](docs/user-guide.md)。
+完整的操作方式和常見問題請看[使用說明](USER_GUIDE.md)。
 
 ## 🛠️ 用什麼做的
 
@@ -147,11 +147,13 @@ stateDiagram-v2
 - **WPF**：透明、置頂的膠囊視窗和彈簧動畫
 - **Windows 內建 API**：讀取播放中的媒體（SMTC）、讀取系統通知、讀取效能計數器（PDH）
 
-技術細節和專案架構請看[開發指南](docs/development.md)。
+技術細節請看[架構](docs/architecture.md)和[技術](docs/technical.md)。
 
 ## 📚 文件
 
-所有詳細文件都在 [`docs/`](docs/README.md)：使用說明、開發指南、專案進度、設計文檔、打包發佈、參與貢獻、授權與開源規範。
+- [使用說明](USER_GUIDE.md)：完整操作方式、安裝與更新、常見問題、隱私
+- [參與貢獻](CONTRIBUTING.md)：回報問題、送 PR
+- [技術文件](docs/README.md)：需求、設計、架構、技術、測試條件、規範
 
 ## 📜 授權
 
