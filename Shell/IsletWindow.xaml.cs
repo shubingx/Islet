@@ -50,14 +50,29 @@ public partial class IsletWindow : Window
     // Auto-hide: the islet slides out of the top of the screen (see "Auto-hide" below).
     // The collapsed islet only shows for this long, after start-up, a nudge or switching auto-hide on.
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    // The slide is much softer than the size springs: the panel travels its whole height, so the same
-    // stiffness looks rushed. Damping is just about critical, so it eases into place without a bounce.
-    private const double SlideInStiffness = 180, SlideInDamping = 26.5;
-    private const double SlideOutStiffness = 320, SlideOutDamping = 36;
-    private const double HiddenScale = 35;   // % of full size; it grows on the way in and shrinks on the way out
-    private readonly SpringAnimator _slideSpring = new(new[] { 0.0, 100.0 }, stiffness: SlideInStiffness, damping: SlideInDamping);
+    // It comes out like a drop of water: a ball swells out of the edge and spreads into the full size while it
+    // sinks, hanging on by a neck that thins and snaps. Going back it gathers up and is sucked in.
+    // The sink overshoots on purpose: that's what carries it far enough down to break the neck.
+    private const double SinkStiffness = 210, SinkDamping = 16.8;
+    private const double SpreadWidthStiffness = 380, SpreadWidthDamping = 30.5;
+    private const double SpreadHeightStiffness = 320, SpreadHeightDamping = 26;   // lags the width a little
+    private const double SuckInStiffness = 170, SuckInDamping = 26;
+    private const double GatherStiffness = 620, GatherDamping = 46;
+    // How watery it looks: lower the neck values for less. (The wobble at the end is the Spread damping: higher = less.)
+    private const double SpreadAt = 0.5;       // share of the ball still above the edge when it starts to spread; lower = rounder for longer
+    private const double NeckLength = 0.07;    // gap at which it snaps, as a share of the way down; above 0.1 it may not snap in time
+    private const double NeckWidth = 0.2;      // half the width of the neck, as a share of the ball
+    private const double NeckFlare = 0.16;     // how far it spreads along the screen edge, as a share of the ball
+    private readonly SpringAnimator _slideSpring = new(new[] { 0.0 }, SinkStiffness, SinkDamping);
+    // % of the way from the ball (0) to the full size of the current state (100).
+    private readonly SpringAnimator _spreadWidth = new(new[] { 100.0 }, SpreadWidthStiffness, SpreadWidthDamping);
+    private readonly SpringAnimator _spreadHeight = new(new[] { 100.0 }, SpreadHeightStiffness, SpreadHeightDamping);
     private readonly TranslateTransform _slide = new();
-    private readonly ScaleTransform _slideScale = new();
+    private double _spreadW = 100, _spreadH = 100;
+    private double _ball = 100;      // diameter of the drop, set when a slide starts
+    private bool _balled;            // coming out, and not spreading yet
+    private double _neckBreak;       // gap to the screen edge at which the neck snaps; 0 = no neck
+    private double _baseW, _baseH, _baseR;   // size of the islet itself, whatever shape the drop is in
     private bool _autoHide;
     private bool _hidden;            // out of sight, or sliding there
     private bool _edgeSuppressed;    // a mouse button was used at the edge; ignore it until the cursor leaves
@@ -133,10 +148,10 @@ public partial class IsletWindow : Window
 
         _nudgeTimer.Tick += (_, _) => EndNudge();
 
-        // Scaled from the middle of its top edge, so it grows down out of the edge of the screen.
-        IsletHost.RenderTransformOrigin = new Point(0.5, 0);
-        IsletHost.RenderTransform = new TransformGroup { Children = { _slideScale, _slide } };
-        _slideSpring.Updated += v => ApplySlide(v[0], v[1]);
+        IsletHost.RenderTransform = _slide;
+        _slideSpring.Updated += v => ApplySlide(v[0]);
+        _spreadWidth.Updated += v => { _spreadW = v[0]; ApplyShape(); };
+        _spreadHeight.Updated += v => { _spreadH = v[0]; ApplyShape(); };
         _slideSpring.Completed += OnSlideCompleted;
         _noticeTimer.Tick += (_, _) =>
         {
@@ -251,6 +266,21 @@ public partial class IsletWindow : Window
 
     private void ApplyIsletSize(double w, double h, double r)
     {
+        (_baseW, _baseH, _baseR) = (w, h, r);
+        ApplyShape();
+    }
+
+    /// <summary>Gives the islet its size, or that of the drop it is while it slides in or out.</summary>
+    private void ApplyShape()
+    {
+        var (w, h) = ShapeSize();
+        double round = Math.Clamp(1 - _spreadW / 100, 0, 1);
+        double r = _baseR + (Math.Min(w, h) / 2 - _baseR) * round;
+
+        // The content keeps its size and is only cropped by the drop, so it shows once there's room for it.
+        double shown = Math.Clamp((_spreadW - 45) / 45, 0, 1);
+        ContentHost.Opacity = shown * shown * (3 - 2 * shown);
+
         IsletHost.Width = Math.Max(20, w);
         IsletHost.Height = Math.Max(20, h);
         IsletBg.CornerRadius = new CornerRadius(Math.Max(0, r));
@@ -259,6 +289,8 @@ public partial class IsletWindow : Window
         // such as the home wallpaper follows the corners while the spring animates.
         double cw = IsletHost.Width, ch = IsletHost.Height, cr = Math.Max(0, Math.Min(r, Math.Min(cw, ch) / 2));
         ContentHost.Clip = new RectangleGeometry(new Rect(0, 0, cw, ch), cr, cr);
+
+        DrawNeck(cw, ch, cr);
     }
 
     /// <summary>Sizes and centers the (transparent) window around the islet for a given state.</summary>
@@ -282,10 +314,10 @@ public partial class IsletWindow : Window
         bool over;
         try
         {
-            // Measure from where the islet rests, not from where it is while it slides and grows.
+            // Measure from where the islet rests, at its full size, not from the drop it is while it slides.
             var local = Root.PointFromScreen(new Point(p.X, p.Y));
-            local.Offset(-(Root.ActualWidth - IsletHost.ActualWidth) / 2, -TopMargin);
-            bool inWidth = local.X >= 0 && local.X <= IsletHost.ActualWidth;
+            local.Offset(-(Root.ActualWidth - _baseW) / 2, -TopMargin);
+            bool inWidth = local.X >= 0 && local.X <= _baseW;
             if (_hidden)
             {
                 EdgePoll(inWidth && p.Y == 0);   // the primary screen's top row of pixels is always 0
@@ -294,7 +326,7 @@ public partial class IsletWindow : Window
 
             // With auto-hide the gap above the islet counts too: the cursor is still up there when it comes out.
             double top = _autoHide ? -TopMargin - 0.5 : 0;
-            over = inWidth && local.Y >= top && local.Y <= IsletHost.ActualHeight;
+            over = inWidth && local.Y >= top && local.Y <= _baseH;
         }
         catch (InvalidOperationException)
         {
@@ -354,19 +386,105 @@ public partial class IsletWindow : Window
         else SetState(IsletState.Idle);
     }
 
-    /// <summary>How far up a shrunken islet of this state has to go to take its shadow along.</summary>
-    private static double HiddenOffset(IsletState state) => -(SizeOf(state).H * HiddenScale / 100 + TopMargin + BottomPad);
+    /// <summary>Diameter of the drop an islet of this state comes out as.</summary>
+    private static double BallOf(IsletState state) => state switch
+    {
+        IsletState.Idle => 30,
+        IsletState.Peek => 40,
+        _ => 100,
+    };
 
-    private void ApplySlide(double y, double scalePercent)
+    /// <summary>How far up the drop has to go to take its shadow along.</summary>
+    private double HiddenOffset => -(_ball + TopMargin + BottomPad);
+
+    private void ApplySlide(double y)
     {
         _slide.Y = y;
-        _slideScale.ScaleX = _slideScale.ScaleY = scalePercent / 100;
+        if (!_hidden)
+        {
+            double top = TopMargin + y;
+            if (_balled && top >= -_ball * SpreadAt) Spread();
+            if (top >= _neckBreak) _neckBreak = 0;   // snapped; it doesn't grow back as the islet settles
+        }
+        ApplyShape();
+    }
+
+    /// <summary>Enough of the ball is out: it spreads into the full islet on the rest of the way down.</summary>
+    private void Spread()
+    {
+        _balled = false;
+        (_spreadWidth.Stiffness, _spreadWidth.Damping) = (SpreadWidthStiffness, SpreadWidthDamping);
+        (_spreadHeight.Stiffness, _spreadHeight.Damping) = (SpreadHeightStiffness, SpreadHeightDamping);
+        _spreadWidth.SetTarget(100);
+        _spreadHeight.SetTarget(100);
+    }
+
+    private (double W, double H) ShapeSize() =>
+        (_ball + (_baseW - _ball) * _spreadW / 100, _ball + (_baseH - _ball) * _spreadH / 100);
+
+    /// <summary>Draws the water between the screen edge and the drop: a neck that thins as the gap grows,
+    /// with a flare where it meets the edge. It covers the top of the drop too, so there's no seam.</summary>
+    private void DrawNeck(double w, double h, double r)
+    {
+        double top = TopMargin + _slide.Y;
+        double hold = _neckBreak <= 0 ? 0 : Math.Clamp(1 - top / _neckBreak, 0, 1);
+        if (hold <= 0 || top + h <= 0)
+        {
+            Neck.Data = null;
+            return;
+        }
+
+        const double flareDepth = 14;
+        double neck = _ball * NeckWidth * Math.Pow(hold, 0.6);
+        double flare = _ball * NeckFlare * hold * Math.Clamp((top + h) / 12, 0, 1);
+        double middle = top + h / 2;
+        double end = Math.Min(top + h, Math.Max(middle, flareDepth));
+
+        // Half the width of the water at this height.
+        double HalfAt(double y)
+        {
+            double fromTop = y - top, fromEnd = Math.Min(fromTop, h - fromTop), drop = 0;
+            if (fromEnd >= r) drop = w / 2;
+            else if (fromEnd > 0) drop = w / 2 - r + Math.Sqrt(r * r - (r - fromEnd) * (r - fromEnd));
+
+            drop = Math.Max(0, drop - 0.5);   // just inside the drop, or their soft edges add up to a ridge
+            double half = drop;
+            if (y < middle)
+            {
+                // Smooth maximum: rounds off the corner where the neck runs into the drop.
+                double blend = Math.Min(10, neck);
+                double near = Math.Max(blend - Math.Abs(drop - neck), 0);
+                half = Math.Max(drop, neck) + near * near / (4 * blend);
+            }
+            double up = Math.Max(0, 1 - y / flareDepth);
+            return half + flare * up * up * up;
+        }
+
+        const int steps = 40;
+        double center = Root.ActualWidth / 2;
+        var points = new Point[steps * 2 + 1];
+        for (int i = 0; i <= steps; i++)
+        {
+            double y = end * i / steps, half = HalfAt(y);
+            if (i > 0) points[i - 1] = new Point(center + half, y);
+            points[steps * 2 - i] = new Point(center - half, y);
+        }
+
+        var shape = new StreamGeometry();
+        using (var ctx = shape.Open())
+        {
+            ctx.BeginFigure(new Point(center + HalfAt(0), 0), isFilled: true, isClosed: true);
+            ctx.PolyLineTo(points, isStroked: false, isSmoothJoin: false);
+        }
+        shape.Freeze();
+        Neck.Data = shape;
     }
 
     private void HideIslet()
     {
         if (_hidden) return;
         _hidden = true;
+        _balled = false;
         _mouseOver = false;
         _hoverSuppressed = false;
         _hoverTimer.Stop();
@@ -377,15 +495,27 @@ public partial class IsletWindow : Window
         _edgeSuppressed = true;   // e.g. Esc with the cursor still at the edge: don't come straight back
         SetClickThrough(true);
 
-        _slideSpring.Stiffness = SlideOutStiffness;
-        _slideSpring.Damping = SlideOutDamping;
-        _slideSpring.SetTarget(HiddenOffset(_state), HiddenScale);
+        // The ball takes the shape's place at 0%, so only switch its size while it's fully spread.
+        if (_spreadW == 100 && _spreadH == 100) _ball = BallOf(_state);
+        _neckBreak = TopMargin;   // touches the edge again as soon as it moves up
+        (_spreadWidth.Stiffness, _spreadWidth.Damping) = (GatherStiffness, GatherDamping);
+        (_spreadHeight.Stiffness, _spreadHeight.Damping) = (GatherStiffness, GatherDamping);
+        _spreadWidth.SetTarget(0);
+        _spreadHeight.SetTarget(0);
+        (_slideSpring.Stiffness, _slideSpring.Damping) = (SuckInStiffness, SuckInDamping);
+        _slideSpring.SetTarget(HiddenOffset);
     }
 
     private void OnSlideCompleted()
     {
-        if (!_hidden) return;
+        if (!_hidden)
+        {
+            _neckBreak = 0;
+            if (_balled) Spread();   // never leave it as a ball
+            return;
+        }
         Hide();
+        _neckBreak = 0;
         JumpTo(IsletState.Idle);
         UpdateEqualizer();
     }
@@ -397,15 +527,20 @@ public partial class IsletWindow : Window
         _hidden = false;
 
         JumpTo(state);
-        double from = HiddenOffset(state);
-        _slideSpring.Reset(from, HiddenScale);
-        ApplySlide(from, HiddenScale);
+        _ball = BallOf(state);
+        double from = HiddenOffset;
+        _balled = true;
+        _neckBreak = TopMargin - from * NeckLength;   // well within the overshoot of the sink
+        _spreadW = _spreadH = 0;
+        _spreadWidth.Reset(0);
+        _spreadHeight.Reset(0);
+        _slideSpring.Reset(from);
+        ApplySlide(from);
         if (!IsVisible) Show();   // ShowActivated is off, so this doesn't take focus
         UpdateEqualizer();
 
-        _slideSpring.Stiffness = SlideInStiffness;
-        _slideSpring.Damping = SlideInDamping;
-        _slideSpring.SetTarget(0, 100);
+        (_slideSpring.Stiffness, _slideSpring.Damping) = (SinkStiffness, SinkDamping);
+        _slideSpring.SetTarget(0);
     }
 
     /// <summary>Changes state without the size and fade animations, for while the islet is out of sight.</summary>
