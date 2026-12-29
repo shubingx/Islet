@@ -29,10 +29,10 @@ Islet 的程式內更新（設定 › 關於）直接讀 GitHub Releases，**所
 任何一項不符，workflow 就會失敗，不會建立 Release，錯誤訊息會寫哪裡不對。所以平常的發佈流程變成：
 
 ```powershell
-# 1. 改好 <Version> 並 commit（例如 0.5.0）
-git commit -am "chore: bump version to 0.5.0"
-# 2. 先推 main，再打 tag 推上去
-git push origin main
+# 1. 先用 PR 把 <Version> 改成新版本（例如 0.5.0），合併到 main
+# 2. 合併後更新本機的 main，再打 tag 推上去
+git switch main
+git pull
 git tag v0.5.0
 git push origin v0.5.0
 ```
@@ -41,6 +41,8 @@ git push origin v0.5.0
 
 > [!NOTE]
 > 如果 GitHub 上已經有同一個 tag 的 Release，workflow 不會覆蓋它，只會把編好的檔案留在那次執行的 Artifacts。
+>
+> 版本 PR 合併之前不要打 tag，不然 tag 會落在還沒改版本號的 commit 上，檢查會失敗。
 >
 > 檢查失敗時，修好之後要把 tag 移到新的 commit：`git tag -d v0.5.0`、`git push origin :refs/tags/v0.5.0`，再重新打 tag 推上去。
 
@@ -165,8 +167,5 @@ Get-Item .\publish\plain\Islet.exe, .\publish\compressed\Islet.exe | Select-Obje
 - [ ] 照[步驟 5](#5-驗證程式內更新)從舊版成功更新到新版
 - [ ] 在沒裝 .NET 的 Windows 10 和 Windows 11 上都能直接執行
 - [ ] 100%、125%、150% 縮放與多螢幕下，版面都正確
-- [ ] `THIRD-PARTY-NOTICES.md` 已更新
-
----
-
-[← 回到文件目錄](README.md)
+- [ ] [測試條件](testing.md#發佈前)的發佈前項目都測過
+- [ ] 有新增第三方套件時，`THIRD-PARTY-NOTICES.md` 已更新
