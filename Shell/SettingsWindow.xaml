@@ -320,6 +320,20 @@
                         </DockPanel>
                     </Border>
 
+                    <TextBlock Text="隱藏" Style="{StaticResource GroupLabel}"/>
+
+                    <Border Style="{StaticResource SettingCard}">
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                      IsChecked="{Binding AutoHide, Mode=TwoWay}"/>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="自動隱藏" Style="{StaticResource RowTitle}"/>
+                                <TextBlock Text="平常收進螢幕上緣，滑鼠在島所在的上緣停一下，面板就會滑出。有新提示時仍會出現，但平常看不到時間、倒數和音樂狀態。"
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
                     <TextBlock Text="勿擾、模式與固定展開，可以在島上按右鍵快速切換。" Style="{StaticResource Caption}"
                                Margin="2,8,0,0"/>
                 </StackPanel>
