@@ -31,6 +31,9 @@ public sealed class GeneralSettings
 
     /// <summary>Each time the islet expands, start on the first page instead of the last one shown.</summary>
     public bool ResetPageOnExpand { get; set; }
+
+    /// <summary>Slide the collapsed islet out of the top of the screen until the cursor touches the edge there.</summary>
+    public bool AutoHide { get; set; }
 }
 
 public sealed class HomeSettings

@@ -90,6 +90,18 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    public bool AutoHide
+    {
+        get => S.General.AutoHide;
+        set
+        {
+            if (value == S.General.AutoHide) return;
+            S.General.AutoHide = value;
+            Commit();
+            OnPropertyChanged();
+        }
+    }
+
     private static string FormatMs(int ms) => ms == 0 ? "立即" : ms < 1000 ? $"{ms} 毫秒" : $"{ms / 1000.0:0.##} 秒";
 
     // ---- Todo --------------------------------------------------------------
