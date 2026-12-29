@@ -102,6 +102,18 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    public bool HideInFullscreen
+    {
+        get => S.General.HideInFullscreen;
+        set
+        {
+            if (value == S.General.HideInFullscreen) return;
+            S.General.HideInFullscreen = value;
+            Commit();
+            OnPropertyChanged();
+        }
+    }
+
     private static string FormatMs(int ms) => ms == 0 ? "立即" : ms < 1000 ? $"{ms} 毫秒" : $"{ms / 1000.0:0.##} 秒";
 
     // ---- Todo --------------------------------------------------------------
