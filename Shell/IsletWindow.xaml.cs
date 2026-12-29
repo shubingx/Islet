@@ -50,7 +50,11 @@ public partial class IsletWindow : Window
     // Auto-hide: the islet slides out of the top of the screen (see "Auto-hide" below).
     // The collapsed islet only shows for this long, after start-up, a nudge or switching auto-hide on.
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly SpringAnimator _slideSpring = new(new[] { 0.0 }, stiffness: GrowStiffness, damping: GrowDamping);
+    // The slide is much softer than the size springs: the panel travels its whole height, so the same
+    // stiffness looks rushed. Damping is just about critical, so it eases into place without a bounce.
+    private const double SlideInStiffness = 180, SlideInDamping = 26.5;
+    private const double SlideOutStiffness = 320, SlideOutDamping = 36;
+    private readonly SpringAnimator _slideSpring = new(new[] { 0.0 }, stiffness: SlideInStiffness, damping: SlideInDamping);
     private readonly TranslateTransform _slide = new();
     private bool _autoHide;
     private bool _hidden;            // out of sight, or sliding there
@@ -363,8 +367,8 @@ public partial class IsletWindow : Window
         _edgeSuppressed = true;   // e.g. Esc with the cursor still at the edge: don't come straight back
         SetClickThrough(true);
 
-        _slideSpring.Stiffness = ShrinkStiffness;
-        _slideSpring.Damping = ShrinkDamping;
+        _slideSpring.Stiffness = SlideOutStiffness;
+        _slideSpring.Damping = SlideOutDamping;
         _slideSpring.SetTarget(HiddenOffset(_state));
     }
 
@@ -390,8 +394,8 @@ public partial class IsletWindow : Window
         if (!IsVisible) Show();   // ShowActivated is off, so this doesn't take focus
         UpdateEqualizer();
 
-        _slideSpring.Stiffness = GrowStiffness;
-        _slideSpring.Damping = GrowDamping;
+        _slideSpring.Stiffness = SlideInStiffness;
+        _slideSpring.Damping = SlideInDamping;
         _slideSpring.SetTarget(0);
     }
 
