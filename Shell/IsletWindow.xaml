@@ -17,6 +17,9 @@
 
     <!-- Root is scaled by IsletWindow.UiScale (LayoutTransform set in code). -->
     <Grid x:Name="Root">
+        <!-- The water between the screen edge and the islet while it slides in or out (see DrawNeck). -->
+        <Path x:Name="Neck" Fill="{DynamicResource Islet.Background}" IsHitTestVisible="False"/>
+
         <!-- The islet. Width/Height/CornerRadius are driven by the spring animator.
              Hover is detected by polling the cursor (see HoverPoll), because the collapsed
              islet is click-through and receives no mouse events. -->
