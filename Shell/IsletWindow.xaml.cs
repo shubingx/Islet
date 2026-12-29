@@ -54,8 +54,10 @@ public partial class IsletWindow : Window
     // stiffness looks rushed. Damping is just about critical, so it eases into place without a bounce.
     private const double SlideInStiffness = 180, SlideInDamping = 26.5;
     private const double SlideOutStiffness = 320, SlideOutDamping = 36;
-    private readonly SpringAnimator _slideSpring = new(new[] { 0.0 }, stiffness: SlideInStiffness, damping: SlideInDamping);
+    private const double HiddenScale = 35;   // % of full size; it grows on the way in and shrinks on the way out
+    private readonly SpringAnimator _slideSpring = new(new[] { 0.0, 100.0 }, stiffness: SlideInStiffness, damping: SlideInDamping);
     private readonly TranslateTransform _slide = new();
+    private readonly ScaleTransform _slideScale = new();
     private bool _autoHide;
     private bool _hidden;            // out of sight, or sliding there
     private bool _edgeSuppressed;    // a mouse button was used at the edge; ignore it until the cursor leaves
@@ -131,8 +133,10 @@ public partial class IsletWindow : Window
 
         _nudgeTimer.Tick += (_, _) => EndNudge();
 
-        IsletHost.RenderTransform = _slide;
-        _slideSpring.Updated += v => _slide.Y = v[0];
+        // Scaled from the middle of its top edge, so it grows down out of the edge of the screen.
+        IsletHost.RenderTransformOrigin = new Point(0.5, 0);
+        IsletHost.RenderTransform = new TransformGroup { Children = { _slideScale, _slide } };
+        _slideSpring.Updated += v => ApplySlide(v[0], v[1]);
         _slideSpring.Completed += OnSlideCompleted;
         _noticeTimer.Tick += (_, _) =>
         {
@@ -278,7 +282,9 @@ public partial class IsletWindow : Window
         bool over;
         try
         {
-            var local = IsletHost.PointFromScreen(new Point(p.X, p.Y));
+            // Measure from where the islet rests, not from where it is while it slides and grows.
+            var local = Root.PointFromScreen(new Point(p.X, p.Y));
+            local.Offset(-(Root.ActualWidth - IsletHost.ActualWidth) / 2, -TopMargin);
             bool inWidth = local.X >= 0 && local.X <= IsletHost.ActualWidth;
             if (_hidden)
             {
@@ -286,11 +292,9 @@ public partial class IsletWindow : Window
                 return;
             }
 
-            // Measure from where the islet rests, not from where it is while sliding in. With auto-hide
-            // the gap above it counts too: the cursor is still up there when the islet comes out.
-            double y = local.Y + _slide.Y;
+            // With auto-hide the gap above the islet counts too: the cursor is still up there when it comes out.
             double top = _autoHide ? -TopMargin - 0.5 : 0;
-            over = inWidth && y >= top && y <= IsletHost.ActualHeight;
+            over = inWidth && local.Y >= top && local.Y <= IsletHost.ActualHeight;
         }
         catch (InvalidOperationException)
         {
@@ -350,8 +354,14 @@ public partial class IsletWindow : Window
         else SetState(IsletState.Idle);
     }
 
-    /// <summary>How far up an islet of this state has to go to take its shadow along.</summary>
-    private static double HiddenOffset(IsletState state) => -(SizeOf(state).H + TopMargin + BottomPad);
+    /// <summary>How far up a shrunken islet of this state has to go to take its shadow along.</summary>
+    private static double HiddenOffset(IsletState state) => -(SizeOf(state).H * HiddenScale / 100 + TopMargin + BottomPad);
+
+    private void ApplySlide(double y, double scalePercent)
+    {
+        _slide.Y = y;
+        _slideScale.ScaleX = _slideScale.ScaleY = scalePercent / 100;
+    }
 
     private void HideIslet()
     {
@@ -369,7 +379,7 @@ public partial class IsletWindow : Window
 
         _slideSpring.Stiffness = SlideOutStiffness;
         _slideSpring.Damping = SlideOutDamping;
-        _slideSpring.SetTarget(HiddenOffset(_state));
+        _slideSpring.SetTarget(HiddenOffset(_state), HiddenScale);
     }
 
     private void OnSlideCompleted()
@@ -388,15 +398,14 @@ public partial class IsletWindow : Window
 
         JumpTo(state);
         double from = HiddenOffset(state);
-        _slideSpring.Reset(from);
-        _slide.Y = from;
-        UpdateLayout();
+        _slideSpring.Reset(from, HiddenScale);
+        ApplySlide(from, HiddenScale);
         if (!IsVisible) Show();   // ShowActivated is off, so this doesn't take focus
         UpdateEqualizer();
 
         _slideSpring.Stiffness = SlideInStiffness;
         _slideSpring.Damping = SlideInDamping;
-        _slideSpring.SetTarget(0);
+        _slideSpring.SetTarget(0, 100);
     }
 
     /// <summary>Changes state without the size and fade animations, for while the islet is out of sight.</summary>
@@ -408,6 +417,7 @@ public partial class IsletWindow : Window
         ApplyIsletSize(w, h, r);
         ApplyWindowSize(state);
         UpdateLayers(state, instant: true);
+        UpdateLayout();
     }
 
     /// <summary>While hidden: the cursor resting on the screen edge above the islet brings the panel out.</summary>
