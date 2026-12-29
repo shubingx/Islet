@@ -52,7 +52,7 @@ git push origin v0.5.0
 
 ### 1. 改版本號
 
-把 `Islet.csproj` 的 `<Version>` 改成新版本，例如 `0.4.0`，然後 commit：
+把 `Islet.csproj` 的 `<Version>` 改成新版本，例如 `0.4.0`，用 PR 合併到 `main`。commit 訊息：
 
 ```text
 chore: bump version to 0.4.0
@@ -83,8 +83,10 @@ Get-FileHash .\Islet.exe -Algorithm SHA256 |
 ### 4. 打 tag、建立 Release
 
 ```powershell
+git switch main
+git pull
 git tag v0.4.0
-git push origin main v0.4.0
+git push origin v0.4.0
 ```
 
 在 GitHub 選這個 tag 建立 Release，上傳 `Islet.exe` 和 `SHA256SUMS.txt`。
