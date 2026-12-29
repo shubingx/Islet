@@ -58,6 +58,13 @@ git push origin v0.5.0
 chore: bump version to 0.4.0
 ```
 
+合併後更新本機的 `main`，下面的步驟都在這個 commit 上做：
+
+```powershell
+git switch main
+git pull
+```
+
 ### 2. 發佈單一執行檔
 
 ```powershell
@@ -83,8 +90,6 @@ Get-FileHash .\Islet.exe -Algorithm SHA256 |
 ### 4. 打 tag、建立 Release
 
 ```powershell
-git switch main
-git pull
 git tag v0.4.0
 git push origin v0.4.0
 ```
