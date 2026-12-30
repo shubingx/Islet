@@ -54,6 +54,9 @@ public partial class SettingsWindow : Window
         if (sender is RadioButton { Tag: string tag }) ShowSection(tag);
     }
 
+    // App.OnExit writes any unsaved settings and todos, so this can quit right away.
+    private void Exit_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
