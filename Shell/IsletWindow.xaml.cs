@@ -782,7 +782,7 @@ public partial class IsletWindow : Window
     }
 
     /// <summary>Opens the settings window, or brings it to the front if it's already open.</summary>
-    private void OpenSettings()
+    public void OpenSettings()
     {
         if (_settingsWindow is null)
         {

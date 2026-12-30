@@ -46,6 +46,29 @@
             </Setter>
         </Style>
 
+        <!-- 結束 Islet, at the bottom of the navigation: laid out like a NavButton, but it's an action,
+             so it's never "current". Lights up in the brand teal under the cursor. -->
+        <Style x:Key="ExitButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="6" Background="Transparent" Padding="3,8,0,8">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface.Card}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Accent.Brand}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- On/off switch -->
         <Style x:Key="Switch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
@@ -220,46 +243,58 @@
 
         <!-- ================= Navigation ================= -->
         <Border Background="#FF161616">
-            <StackPanel Margin="10,18,10,10">
-                <StackPanel Orientation="Horizontal" Margin="10,0,0,20">
-                    <Border Width="34" Height="16" CornerRadius="8" Background="Black"
-                            BorderBrush="{DynamicResource Surface.Hover}" BorderThickness="1" VerticalAlignment="Center"/>
-                    <TextBlock Text="Islet 設定" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+            <DockPanel Margin="10,18,10,10">
+                <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                        BorderBrush="{DynamicResource Surface.Card}">
+                    <Button Style="{StaticResource ExitButton}" Click="Exit_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7E8;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="結束 Islet" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Border>
 
-                <RadioButton GroupName="Nav" Tag="general" Style="{StaticResource NavButton}" IsChecked="True"
-                             Checked="Nav_Checked">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
-                        <TextBlock Text="一般" VerticalAlignment="Center"/>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,20">
+                        <Border Width="34" Height="16" CornerRadius="8" Background="Black"
+                                BorderBrush="{DynamicResource Surface.Hover}" BorderThickness="1" VerticalAlignment="Center"/>
+                        <TextBlock Text="Islet 設定" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"
+                                   VerticalAlignment="Center"/>
                     </StackPanel>
-                </RadioButton>
-                <RadioButton GroupName="Nav" Tag="home" Style="{StaticResource NavButton}" Checked="Nav_Checked">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE80F;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
-                        <TextBlock Text="首頁背景" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton GroupName="Nav" Tag="pages" Style="{StaticResource NavButton}" Checked="Nav_Checked">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8A9;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
-                        <TextBlock Text="分頁" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton GroupName="Nav" Tag="todo" Style="{StaticResource NavButton}" Checked="Nav_Checked">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
-                        <TextBlock Text="待辦" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton x:Name="NavAbout" GroupName="Nav" Tag="about" Style="{StaticResource NavButton}" Checked="Nav_Checked">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
-                        <TextBlock Text="關於" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-            </StackPanel>
+
+                    <RadioButton GroupName="Nav" Tag="general" Style="{StaticResource NavButton}" IsChecked="True"
+                                 Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="一般" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="Nav" Tag="home" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE80F;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="首頁背景" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="Nav" Tag="pages" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8A9;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="分頁" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="Nav" Tag="todo" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D5;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="待辦" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavAbout" GroupName="Nav" Tag="about" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" Width="38" TextAlignment="Center"/>
+                            <TextBlock Text="關於" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
         </Border>
 
         <!-- ================= Sections ================= -->

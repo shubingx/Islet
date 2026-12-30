@@ -11,6 +11,7 @@ flowchart TB
     subgraph UI["畫面"]
         IW["Shell/IsletWindow<br>島視窗、狀態切換、隱藏"]
         SW["Shell/SettingsWindow<br>設定視窗"]
+        TI["Shell/TrayIcon<br>系統匣圖示"]
         CT["Controls/<br>圓環、時間膠囊、捲動"]
     end
     subgraph VM["ViewModels"]
@@ -28,6 +29,8 @@ flowchart TB
     DATA["%LOCALAPPDATA%\Islet"]
     GH["GitHub Releases"]
 
+    TI --> IW
+    TI --> WIN
     IW --> MV
     SW --> SV
     IW --> CT
@@ -52,7 +55,7 @@ flowchart TB
 | 目錄 | 責任 |
 | --- | --- |
 | `App.xaml(.cs)` | 進入點、單一執行個體、全域例外處理、記錄檔 |
-| `Shell/` | 島視窗與設定視窗、彈簧動畫、待辦拖曳、Win32 宣告 |
+| `Shell/` | 島視窗與設定視窗、系統匣圖示、彈簧動畫、待辦拖曳、Win32 宣告 |
 | `ViewModels/` | 畫面狀態與使用者動作；`Main` 擁有 `Timer` 與 `Perf` |
 | `Services/` | 讀寫 Windows、檔案與網路 |
 | `Controls/` | 可以重複使用的自訂控制項 |
@@ -68,7 +71,7 @@ flowchart TB
 - **共用一份的服務用靜態類別**：`SettingsService`、`TodoStore`、`UpdateService`、`StartupService`、`WallpaperService`、`MinuteClock`、`SingleInstance`。需要控制生命週期的才建立實例：`MediaService`、`NotificationService`、`PerformanceService`、`FullscreenWatcher`。
 - 沒有依賴注入與事件匯流排。目前的規模直接呼叫比較容易看懂。
 
-`MediaService`、`PerformanceService`、`AppIcons` 和 `SettingsWindow` 自己宣告用到的 Win32 函式；其他的集中在 `Shell/NativeMethods.cs`。
+`MediaService`、`PerformanceService`、`AppIcons`、`SettingsWindow` 和 `TrayIcon` 自己宣告用到的 Win32 函式；其他的集中在 `Shell/NativeMethods.cs`。
 
 ## 啟動與結束
 
@@ -93,7 +96,7 @@ sequenceDiagram
 ```
 
 - 設定在第一次用到 `SettingsService.Current` 時載入。
-- 結束時 `OnExit` 會把還沒寫入的設定與待辦存檔，再釋放鎖。
+- 結束時 `OnExit` 會把還沒寫入的設定與待辦存檔，移除系統匣圖示，再釋放鎖。
 - 更新後重新啟動會帶 `--restart`，新的一份最多等舊的 10 秒，而不是當成重複開啟。
 
 ## 島的狀態

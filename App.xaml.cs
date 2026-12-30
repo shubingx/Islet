@@ -27,6 +27,8 @@ public partial class App : Application
     /// <summary>False when this process found Islet already running and is about to exit.</summary>
     private bool _isRunningCopy;
 
+    private TrayIcon? _trayIcon;
+
     public static void Log(string message)
     {
         try
@@ -81,6 +83,7 @@ public partial class App : Application
         var islet = new IsletWindow();
         MainWindow = islet;
         islet.Show();
+        _trayIcon = new TrayIcon(islet.OpenSettings, Shutdown);
         SingleInstance.ListenForLaunches(() => Dispatcher.BeginInvoke(new Action(islet.Nudge)));
 #if DEBUG
         // Dev only: see the update UI without a real release (dotnet run -- --preview-update).
@@ -96,6 +99,7 @@ public partial class App : Application
             // Settings and todos are saved shortly after each change; write anything still pending.
             SettingsService.Flush();
             TodoStore.Flush();
+            _trayIcon?.Dispose();
             SingleInstance.Release();
         }
         base.OnExit(e);
