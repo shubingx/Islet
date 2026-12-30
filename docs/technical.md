@@ -11,7 +11,7 @@
 | 媒體 | WinRT `GlobalSystemMediaTransportControlsSessionManager`（SMTC） | 讀取與控制播放 |
 | 通知 | WinRT `UserNotificationListener` | 讀取通知中心 |
 | 效能 | PDH 效能計數器、`GlobalMemoryStatusEx` | CPU、GPU、磁碟、網路、記憶體 |
-| 視窗行為 | Win32（P/Invoke） | 點擊穿透、游標位置、全螢幕偵測 |
+| 視窗行為 | Win32（P/Invoke） | 點擊穿透、游標位置、全螢幕偵測、系統匣圖示 |
 | 儲存 | `System.Text.Json` | 設定與待辦 |
 | 發佈 | self-contained 單一執行檔、GitHub Actions | 見[打包與發佈](packaging.md) |
 
@@ -176,6 +176,13 @@ exe 旁有 `Islet.dll` 時視為開發版本，只能檢查，不能安裝。更
 ## 單一執行個體
 
 `Services/SingleInstance.cs` 用具名 Mutex 判斷是否已在執行，用具名事件通知原本那份。名稱都在 `Local\` 之下，每個登入工作階段各自一份。
+
+## 系統匣圖示
+
+`Shell/TrayIcon.cs` 用 `Shell_NotifyIcon` 加圖示，選單是 WPF 的 `ContextMenu`。
+
+- 用一個看不見的一般視窗接收點擊，不能用 message-only 視窗，否則收不到 `TaskbarCreated`；檔案總管重新啟動後要靠它把圖示加回來。
+- 開選單前要先 `SetForegroundWindow`，否則點別的地方時選單不會關。
 
 ## 待辦拖曳
 

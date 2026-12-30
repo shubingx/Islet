@@ -14,6 +14,7 @@
 | --- | --- |
 | 任何程式改動 | 建置，加上[基本檢查](#基本檢查) |
 | `Shell/IsletWindow`、`SpringAnimator`、`FullscreenWatcher` | T-SH 全部、T-HD 全部、T-TD-4 |
+| `Shell/TrayIcon` | T-SH-10、T-SH-11 |
 | `NotificationService`、`NotificationFilter`、`AppIcons` | T-NT 全部 |
 | `MediaService` | T-MU 全部 |
 | 待辦相關 | T-TD 全部、T-DT-2、T-DT-3 |
@@ -61,6 +62,8 @@
 | T-SH-7 | SH-9 | 打開開機自動啟動，登出再登入 | Islet 自動出現 |
 | T-SH-8 | SH-2 | 開右鍵選單、日曆、選圖視窗時把滑鼠移出島 | 維持展開；關閉後才收合 |
 | T-SH-9 | SH-13 | 在設定視窗把滑鼠移到左下角的「結束 Islet」，再按下去 | 圖示與文字變成青綠色；Islet 直接結束，重新啟動後設定與待辦都還在 |
+| T-SH-10 | SH-13 | 用左鍵、右鍵各點一次系統匣的 Islet 圖示；選單開著時點別的地方、按 `Esc`；再試「設定…」與「結束 Islet」 | 兩種點法都開選單，也都關得掉；設定視窗打開；結束後圖示馬上消失 |
+| T-SH-11 | SH-13 | 在工作管理員重新啟動 Windows 檔案總管 | Islet 的系統匣圖示會自己回來，點了仍有選單 |
 
 ## 隱藏（T-HD）
 
